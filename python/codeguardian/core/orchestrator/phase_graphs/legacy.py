@@ -42,6 +42,7 @@ _SLOTS: tuple[PhaseSlot, ...] = (
         gate="recon",
         blast_band=None,
         phase_name="reconnaissance",
+        group="discovery",
     ),
     PhaseSlot(
         name="blast",
@@ -52,6 +53,7 @@ _SLOTS: tuple[PhaseSlot, ...] = (
         gate="blast",
         blast_band=None,
         phase_name="blast_radius",
+        group="discovery",
     ),
     PhaseSlot(
         name="analyst",
@@ -62,6 +64,7 @@ _SLOTS: tuple[PhaseSlot, ...] = (
         gate="analyst",
         blast_band=None,
         phase_name="analyst",
+        group="planning",
     ),
     PhaseSlot(
         name="tester",
@@ -72,6 +75,7 @@ _SLOTS: tuple[PhaseSlot, ...] = (
         gate="tester",
         blast_band=None,
         phase_name="tester",
+        group="synthesis",
     ),
     PhaseSlot(
         name="writer",
@@ -82,6 +86,7 @@ _SLOTS: tuple[PhaseSlot, ...] = (
         gate="writer",
         blast_band=None,
         phase_name="writer",
+        group="synthesis",
     ),
     PhaseSlot(
         name="sandbox_verify",
@@ -92,6 +97,7 @@ _SLOTS: tuple[PhaseSlot, ...] = (
         gate="sandbox_verify",
         blast_band=None,
         phase_name="sandbox_verify",
+        group="verification",
     ),
     PhaseSlot(
         name="verifier_correctness",
@@ -104,6 +110,7 @@ _SLOTS: tuple[PhaseSlot, ...] = (
         gate="verifier",
         blast_band=None,
         phase_name="verifier_correctness",
+        group="independent_verify",
     ),
     PhaseSlot(
         name="verifier_security",
@@ -114,6 +121,7 @@ _SLOTS: tuple[PhaseSlot, ...] = (
         gate="verifier",
         blast_band=None,
         phase_name="verifier_security",
+        group="independent_verify",
     ),
     PhaseSlot(
         name="verifier_contract",
@@ -124,6 +132,7 @@ _SLOTS: tuple[PhaseSlot, ...] = (
         gate="verifier",
         blast_band=None,
         phase_name="verifier_contract",
+        group="independent_verify",
     ),
     PhaseSlot(
         name="skill_curator",
@@ -134,6 +143,7 @@ _SLOTS: tuple[PhaseSlot, ...] = (
         gate="skill_curator",
         blast_band=None,
         phase_name="skill_curator",
+        group="output",
     ),
     PhaseSlot(
         name="project_test_suite",
@@ -144,6 +154,7 @@ _SLOTS: tuple[PhaseSlot, ...] = (
         gate=None,
         blast_band=None,
         phase_name="project_test_suite",
+        group="output",
     ),
 )
 

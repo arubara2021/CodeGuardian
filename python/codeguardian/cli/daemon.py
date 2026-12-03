@@ -71,6 +71,7 @@ from codeguardian.core.orchestrator.interrupts import (
     PendingInterrupt,
     ResumeDecision,
 )
+from codeguardian.core.orchestrator.phase_graphs import LEGACY_GRAPH
 from codeguardian.core.orchestrator.projection import (
     CostProjection,
     ProgressProjection,
@@ -823,39 +824,26 @@ class DaemonServer:
             started_at=now,
         )
         cost_ledger = CostLedger(run_id=run_id, budget_usd=budget_usd)
+        # The graph is the single source of truth for slot order, grouping,
+        # and the progress denominator. Deriving the acknowledgement here
+        # keeps it identical to the engine's own initial projection, so
+        # group cancellation, swarm fan-out, and percent never drift.
+        entry_slot = LEGACY_GRAPH.entry
+        initial_slots = tuple(
+            SlotProjection(
+                name=slot.name,
+                group=slot.group,
+                status="running" if slot.name == entry_slot else "pending",
+                attempt=1 if slot.name == entry_slot else 0,
+            )
+            for slot in LEGACY_GRAPH.slots
+        )
         initial_projection = RunProjection(
             run_id=run_id,
             seq=1,
             status="running",
-            active_slot="recon",
-            slots=(
-                SlotProjection(
-                    name="recon", group="discovery", status="running", attempt=1
-                ),
-                SlotProjection(name="blast", group="discovery", status="pending"),
-                SlotProjection(name="analyst", group="planning", status="pending"),
-                SlotProjection(name="tester", group="synthesis", status="pending"),
-                SlotProjection(name="writer", group="synthesis", status="pending"),
-                SlotProjection(
-                    name="sandbox_verify", group="verification", status="pending"
-                ),
-                SlotProjection(
-                    name="verifier_correctness",
-                    group="independent_verify",
-                    status="pending",
-                ),
-                SlotProjection(
-                    name="verifier_security",
-                    group="independent_verify",
-                    status="pending",
-                ),
-                SlotProjection(
-                    name="verifier_contract",
-                    group="independent_verify",
-                    status="pending",
-                ),
-                SlotProjection(name="skill_curator", group="output", status="pending"),
-            ),
+            active_slot=entry_slot,
+            slots=initial_slots,
             cost=CostProjection(
                 status="pending",
                 total_cost_usd=None,
@@ -864,10 +852,10 @@ class DaemonServer:
             ),
             progress=ProgressProjection(
                 completed_units=0,
-                total_units=10,
+                total_units=len(initial_slots),
                 unit_label="phases",
-                percent=None,
-                estimating=True,
+                percent=0.0,
+                estimating=False,
             ),
             updated_at=now,
         )

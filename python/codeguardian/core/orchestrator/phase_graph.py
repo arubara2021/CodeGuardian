@@ -94,6 +94,11 @@ class PhaseSlot:
             the router uses the runtime band from the blast report.
         phase_name: The value written to ``phase_executions.phase_name``
             when this slot runs. Defaults to the slot name.
+        group: Presentation and cancellation group shared by sibling
+            slots (for example ``"independent_verify"``). The loop
+            copies it onto ``SlotProjection.group``, and a scoped
+            cancel of the group stops every member slot. Defaults to
+            ``"default"``, which means the slot is its own group.
     """
 
     name: str
@@ -107,6 +112,7 @@ class PhaseSlot:
     workspace_paths: tuple[str, ...] = ()
     agent_timeout_s: float | None = None
     agent_permissions: Any | None = None
+    group: str = "default"
 
     def resolved_phase_name(self) -> str:
         """Return the name written to phase_executions.phase_name."""

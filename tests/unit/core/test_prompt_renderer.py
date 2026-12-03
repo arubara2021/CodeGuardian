@@ -13,7 +13,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.prompts import (
     ContextPackOutput,
@@ -153,7 +152,9 @@ class TestVersioning:
 
 class TestRenderPrompt:
     def test_combines_base_and_role(self, prompts_root: Path):
-        (prompts_root / "_base" / "v1.0.0.md").write_text("BASE {{role_name}}", encoding="utf-8")
+        (prompts_root / "_base" / "v1.0.0.md").write_text(
+            "BASE {{role_name}}", encoding="utf-8"
+        )
         (prompts_root / "analyst" / "v1.0.0.md").write_text(
             "---\nrole: analyst\nmode: plan\n---\nROLE {{role_name}}",
             encoding="utf-8",
@@ -186,7 +187,11 @@ class TestVerdictSchema:
                 "verdict": "fail",
                 "confidence": 0.8,
                 "findings": [
-                    {"severity": "critical", "message": "injection via eval", "location": "x.py:10"}
+                    {
+                        "severity": "critical",
+                        "message": "injection via eval",
+                        "location": "x.py:10",
+                    }
                 ],
             },
         )

@@ -344,7 +344,9 @@ class GraphStore:
             "binary_path": row["binary_path"],
         }
 
-    def delete(self, repo_id: str, commit_hash: str, *, remove_metadata: bool = True) -> bool:
+    def delete(
+        self, repo_id: str, commit_hash: str, *, remove_metadata: bool = True
+    ) -> bool:
         """Delete the CPG file and, optionally, its metadata row.
 
         Idempotent: deleting a graph that does not exist is not an error.

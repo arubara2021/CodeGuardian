@@ -23,7 +23,6 @@ import shutil
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.bridges.jsonrpc_bridge import JSONRPCBridge
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.sandbox.bubblewrap_backend import BubblewrapBackend
@@ -38,7 +37,9 @@ def _binary_path() -> str | None:
     env = os.environ.get("CODEGUARDIAN_RPCD")
     if env and Path(env).is_file():
         return env
-    default = Path.home() / ".cache" / "codeguardian-target" / "release" / "codeguardian-rpcd"
+    default = (
+        Path.home() / ".cache" / "codeguardian-target" / "release" / "codeguardian-rpcd"
+    )
     if default.is_file():
         return str(default)
     return None
@@ -53,7 +54,9 @@ _HAS_DOCKER = shutil.which("docker") is not None
 def bridge():
     """Yield a started ``JSONRPCBridge`` to the daemon."""
     if _BINARY is None:
-        pytest.skip("rpcd binary not built; run: cargo build --release -p codeguardian-rpcd")
+        pytest.skip(
+            "rpcd binary not built; run: cargo build --release -p codeguardian-rpcd"
+        )
     with JSONRPCBridge([_BINARY]) as b:
         yield b
 

@@ -93,7 +93,9 @@ class CodeSkeletonPlugin:
             return self._skeleton_python(cpg, path, clone_root, max_lines)
         return self._skeleton_generic(cpg, path, clone_root, max_lines)
 
-    def _skeleton_python(self, cpg: Any, path: str, clone_root: Path, max_lines: int) -> str:
+    def _skeleton_python(
+        self, cpg: Any, path: str, clone_root: Path, max_lines: int
+    ) -> str:
         try:
             source_path = (clone_root / path).resolve()
             source_path.relative_to(clone_root.resolve())
@@ -125,7 +127,9 @@ class CodeSkeletonPlugin:
             lines.append(f"... ({remaining} more declarations not shown)")
         return "\n".join(lines)
 
-    def _skeleton_generic(self, cpg: Any, path: str, clone_root: Path, max_lines: int) -> str:
+    def _skeleton_generic(
+        self, cpg: Any, path: str, clone_root: Path, max_lines: int
+    ) -> str:
         try:
             symbols = cpg.list_symbols(path)
         except Exception as exc:

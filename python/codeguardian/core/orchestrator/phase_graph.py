@@ -235,11 +235,15 @@ def validate_graph(graph: PhaseGraph) -> None:
             s.name for s in graph.slots if s.required and s.name not in reachable
         ]
         if unreachable_required:
-            failures.append(f"required slots not reachable from entry: {unreachable_required}")
+            failures.append(
+                f"required slots not reachable from entry: {unreachable_required}"
+            )
 
     # 6. A terminal is reachable from entry.
     if graph.entry in slot_names and not _has_terminal_reachable(graph, graph.entry):
-        failures.append("no terminal is reachable from entry; the graph would loop forever")
+        failures.append(
+            "no terminal is reachable from entry; the graph would loop forever"
+        )
 
     # 7. No cycles through mandatory (single-edge) transitions.
     cycles = _find_mandatory_cycles(graph)

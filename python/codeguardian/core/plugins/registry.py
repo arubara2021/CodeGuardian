@@ -202,13 +202,17 @@ class PluginRegistry:
         try:
             manifest = validate(spec.manifest_raw)
         except CodeGuardianError as exc:
-            _LOGGER.warning("plugin manifest rejected (source=%s): %s", spec.source, exc)
+            _LOGGER.warning(
+                "plugin manifest rejected (source=%s): %s", spec.source, exc
+            )
             return
 
         try:
             compatibility = check_interface_version(manifest.interface_version)
         except CodeGuardianError as exc:
-            _LOGGER.warning("plugin %s interface version rejected: %s", manifest.name, exc)
+            _LOGGER.warning(
+                "plugin %s interface version rejected: %s", manifest.name, exc
+            )
             return
         if compatibility != "current":
             _LOGGER.warning(
@@ -341,4 +345,6 @@ class PluginRegistry:
                 ),
             )
         except sqlite3.Error as exc:
-            _LOGGER.warning("plugin %s sqlite registration failed: %s", record.name, exc)
+            _LOGGER.warning(
+                "plugin %s sqlite registration failed: %s", record.name, exc
+            )

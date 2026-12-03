@@ -17,7 +17,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.skills.embeddings import EmbeddingProvider
 from codeguardian.core.skills.indexer import SkillIndexer
@@ -66,7 +65,9 @@ class FakeEmbedder(EmbeddingProvider):
 
     async def embed_text(self, text: str) -> list[float]:
         if not text.strip():
-            raise CodeGuardianError(ErrorCode.STORAGE_SCHEMA_INVALID, "Cannot embed empty text.")
+            raise CodeGuardianError(
+                ErrorCode.STORAGE_SCHEMA_INVALID, "Cannot embed empty text."
+            )
         # Generate a deterministic pseudo-vector based on the text hash
         h = int(hashlib.md5(text.encode()).hexdigest(), 16)
         return [float((h >> i) & 0xFF) / 255.0 for i in range(384)]
@@ -136,7 +137,9 @@ def retriever(library: SkillLibrary) -> SkillRetriever:
 
 class TestEmbeddingProvider:
     @pytest.mark.asyncio
-    async def test_real_provider_raises_if_missing(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def test_real_provider_raises_if_missing(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         # Simulate the fastembed package being completely missing
         monkeypatch.setitem(sys.modules, "fastembed", None)
 
@@ -220,7 +223,9 @@ class TestSkillRetriever:
     ) -> None:
         await library.add_skill(_VALID_MD)
 
-        prompt = await retriever.retrieve_for_prompt("add type hints to this python function")
+        prompt = await retriever.retrieve_for_prompt(
+            "add type hints to this python function"
+        )
 
         assert "## Relevant Skills and Constraints" in prompt
         assert "### RECOMMENDED PATTERNS" in prompt
@@ -251,7 +256,10 @@ class TestSkillRetriever:
 
     @pytest.mark.asyncio
     async def test_hybrid_ranking(
-        self, library: SkillLibrary, retriever: SkillRetriever, monkeypatch: pytest.MonkeyPatch
+        self,
+        library: SkillLibrary,
+        retriever: SkillRetriever,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         # Add both skills
         md1 = _VALID_MD.replace("name: python-add-type-hints", "name: type-skill")
@@ -289,7 +297,9 @@ class TestSkillRetriever:
 
 
 class TestSkillIndexer:
-    def test_decay_stale_skills(self, library: SkillLibrary, store: SQLiteStore) -> None:
+    def test_decay_stale_skills(
+        self, library: SkillLibrary, store: SQLiteStore
+    ) -> None:
         indexer = SkillIndexer(library._store, FakeEmbedder(), ttl_days=90)
 
         # Manually insert a skill with an old timestamp to bypass the library
@@ -331,5 +341,7 @@ class TestSkillIndexer:
         count = await indexer.rebuild_missing_embeddings()
         assert count == 1
 
-        vec_row = store.query("SELECT 1 FROM skill_embeddings WHERE name = 'manual-skill'")
+        vec_row = store.query(
+            "SELECT 1 FROM skill_embeddings WHERE name = 'manual-skill'"
+        )
         assert len(vec_row) == 1

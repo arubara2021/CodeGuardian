@@ -25,7 +25,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.providers.apply_provider import ApplyProvider
 from codeguardian.core.providers.local_repository import LocalProvider
@@ -226,7 +225,9 @@ class TestApply:
         _git(source, "config", "user.name", "test")
         _git(source, "config", "user.email", "test@test.example")
         original = "".join(f"line{i}\n" for i in range(1, 21))
-        new = original.replace("line2\n", "CHANGED2\n").replace("line18\n", "CHANGED18\n")
+        new = original.replace("line2\n", "CHANGED2\n").replace(
+            "line18\n", "CHANGED18\n"
+        )
         (source / "big.txt").write_text(original, encoding="utf-8")
         _git(source, "add", ".")
         _git(source, "commit", "-q", "-m", "initial")

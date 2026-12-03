@@ -101,7 +101,9 @@ class SkillProposalOutput:
     confidence: float
 
 
-_VERIFIER_ROLES = frozenset({"correctness_verifier", "security_verifier", "contract_verifier"})
+_VERIFIER_ROLES = frozenset(
+    {"correctness_verifier", "security_verifier", "contract_verifier"}
+)
 _SOURCE_ROLES = frozenset({"tester", "writer"})
 
 
@@ -154,8 +156,12 @@ def _validate_verdict(role: str, data: object) -> VerdictOutput:
         )
 
     confidence = data.get("confidence")
-    if not isinstance(confidence, (int, float)) or not (0.0 <= float(confidence) <= 1.0):
-        raise _shape_error(role, f"confidence must be a float in [0, 1]; got {confidence!r}")
+    if not isinstance(confidence, (int, float)) or not (
+        0.0 <= float(confidence) <= 1.0
+    ):
+        raise _shape_error(
+            role, f"confidence must be a float in [0, 1]; got {confidence!r}"
+        )
 
     findings_raw = data.get("findings", [])
     if not isinstance(findings_raw, list):
@@ -167,10 +173,14 @@ def _validate_verdict(role: str, data: object) -> VerdictOutput:
             raise _shape_error(role, f"findings[{index}] must be a mapping")
         severity = entry.get("severity")
         if severity not in ("info", "warning", "critical"):
-            raise _shape_error(role, f"findings[{index}].severity must be info/warning/critical")
+            raise _shape_error(
+                role, f"findings[{index}].severity must be info/warning/critical"
+            )
         message = entry.get("message")
         if not isinstance(message, str) or not message.strip():
-            raise _shape_error(role, f"findings[{index}].message must be a non-empty string")
+            raise _shape_error(
+                role, f"findings[{index}].message must be a non-empty string"
+            )
         location = entry.get("location")
         findings.append(
             Finding(
@@ -200,7 +210,9 @@ def _validate_source(role: str, data: object) -> SourceOutput:
         reason = data[len("REFUSED:") :].strip()
         if not reason:
             raise _shape_error(role, "REFUSED: requires a non-empty reason")
-        return SourceOutput(role=role, content="", is_refusal=True, refusal_reason=reason)
+        return SourceOutput(
+            role=role, content="", is_refusal=True, refusal_reason=reason
+        )
 
     return SourceOutput(role=role, content=data, is_refusal=False, refusal_reason=None)
 
@@ -222,7 +234,9 @@ def _validate_context_pack(role: str, data: object) -> ContextPackOutput:
         if not isinstance(path, str) or not path:
             raise _shape_error(role, f"files[{index}].path must be a non-empty string")
         if not isinstance(reason, str) or not reason:
-            raise _shape_error(role, f"files[{index}].reason must be a non-empty string")
+            raise _shape_error(
+                role, f"files[{index}].reason must be a non-empty string"
+            )
         files.append(FileSpec(path=path, reason=reason))
 
     reason_text = data.get("reason", "")
@@ -244,8 +258,12 @@ def _validate_skill(role: str, data: object) -> SkillProposalOutput:
         raise _shape_error(role, "'skill_name' must be a non-empty string")
     if not isinstance(markdown, str) or not markdown.strip():
         raise _shape_error(role, "'skill_markdown' must be a non-empty string")
-    if not isinstance(confidence, (int, float)) or not (0.0 <= float(confidence) <= 1.0):
-        raise _shape_error(role, f"'confidence' must be a float in [0, 1]; got {confidence!r}")
+    if not isinstance(confidence, (int, float)) or not (
+        0.0 <= float(confidence) <= 1.0
+    ):
+        raise _shape_error(
+            role, f"'confidence' must be a float in [0, 1]; got {confidence!r}"
+        )
 
     return SkillProposalOutput(
         role=role,

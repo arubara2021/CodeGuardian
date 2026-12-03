@@ -19,7 +19,6 @@ workspace. So the invariant is softened to:
 from __future__ import annotations
 
 import pytest
-
 from codeguardian.core.plugins import PluginRegistry
 
 _VALID_ACTIONS = {"read", "write", "execute", "network"}
@@ -50,13 +49,17 @@ def test_every_tool_declares_action_kind(tool_plugins):
 def test_every_tool_declares_sensitivity(tool_plugins):
     for name, plugin in tool_plugins:
         assert hasattr(plugin, "sensitivity"), f"{name} missing sensitivity"
-        assert plugin.sensitivity in _VALID_SENSITIVITIES, f"{name}: {plugin.sensitivity!r}"
+        assert plugin.sensitivity in _VALID_SENSITIVITIES, (
+            f"{name}: {plugin.sensitivity!r}"
+        )
 
 
 def test_every_tool_declares_is_read_only(tool_plugins):
     for name, plugin in tool_plugins:
         assert hasattr(plugin, "is_read_only"), f"{name} missing is_read_only"
-        assert isinstance(plugin.is_read_only, bool), f"{name}: {type(plugin.is_read_only)}"
+        assert isinstance(plugin.is_read_only, bool), (
+            f"{name}: {type(plugin.is_read_only)}"
+        )
 
 
 def test_write_tools_are_not_read_only(tool_plugins):

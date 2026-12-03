@@ -119,7 +119,9 @@ class CorrectnessVerifier:
             "blast_score": str(input.blast_score),
             "diff": annotated_diff,
         }
-        prompt_result = render_prompt("correctness_verifier", input.prompt_version, variables)
+        prompt_result = render_prompt(
+            "correctness_verifier", input.prompt_version, variables
+        )
 
         response, latency_ms = await tracked_model_call(
             input.provider,
@@ -168,7 +170,9 @@ class CorrectnessVerifier:
         receipt, counterexample, evidence_passed = _run_evidence_check(input)
 
         informed_verdict = validated.verdict
-        pre_scan_conflict = validated.verdict == "pass" and _pre_scan_has_signal(pre_scan)
+        pre_scan_conflict = validated.verdict == "pass" and _pre_scan_has_signal(
+            pre_scan
+        )
         final_verdict, evidence_conflict = apply_evidence(validated, evidence_passed)
         final_verdict = apply_veto(final_verdict, pre_scan_conflict)
 

@@ -65,7 +65,9 @@ class AnthropicProvider:
         ):
             async with self._make_client() as client:
                 try:
-                    response = await client.post("/v1/messages", json=payload, headers=headers)
+                    response = await client.post(
+                        "/v1/messages", json=payload, headers=headers
+                    )
                 except httpx.TimeoutException as exc:
                     raise CodeGuardianError(
                         ErrorCode.NET_TIMEOUT,
@@ -174,7 +176,9 @@ class AnthropicProvider:
         ):
             async with self._make_client() as client:
                 try:
-                    response = await client.get("/v1/models", headers=self._request_headers())
+                    response = await client.get(
+                        "/v1/models", headers=self._request_headers()
+                    )
                 except httpx.TimeoutException as exc:
                     raise CodeGuardianError(
                         ErrorCode.NET_TIMEOUT,
@@ -192,7 +196,9 @@ class AnthropicProvider:
             model_id = item.get("id")
             if not model_id:
                 continue
-            context_window = int(item.get("max_input_tokens", 0) or item.get("context_window", 0))
+            context_window = int(
+                item.get("max_input_tokens", 0) or item.get("context_window", 0)
+            )
             result.append(
                 ModelInfo(
                     id=str(model_id),

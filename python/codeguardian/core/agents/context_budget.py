@@ -132,7 +132,9 @@ class ContextBudget:
             ValueError: If ``summary_tokens`` is negative.
         """
         if summary_tokens < 0:
-            raise ValueError(f"summary_tokens must be non-negative; got {summary_tokens}")
+            raise ValueError(
+                f"summary_tokens must be non-negative; got {summary_tokens}"
+            )
         self.input_tokens = summary_tokens
         self.output_tokens = 0
 

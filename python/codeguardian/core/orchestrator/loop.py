@@ -42,6 +42,11 @@ observers; those callers decide what to push and when. The loop drains
 the bus after each phase and includes the drained events on the phase's
 ``SlotExecution``. That way the observer sees the events per phase and
 the orchestrator can persist them.
+
+Phase 13.5 attaches a live ``CostLedger``, a lightweight
+``RunProjection`` with incremental ``StateDelta`` emission, and an
+ordered ``ActivityStream`` so downstream clients render intra-phase
+activity, live spend, and state patches in real time without polling.
 """
 
 from __future__ import annotations
@@ -49,6 +54,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -58,17 +64,30 @@ from typing import Any, Literal, Protocol
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.storage.sqlite_store import SQLiteStore
 
+from .activity import ActivityEvent, ActivityListener, ActivityStream
 from .cancellation import CancellationRequested
 from .checkpoint_supervisor import CheckpointSupervisor
 from .checkpointing import write_checkpoint
+from .cost_ledger import CostLedger
 from .evidence import EvidenceBus, HotEvent
 from .phase_gates import PhaseContext, get_gate
 from .phase_graph import PhaseGraph
+from .projection import (
+    CostProjection,
+    ProgressProjection,
+    ProjectionTracker,
+    RunProjection,
+    RunStatus,
+    SlotProjection,
+    StateDelta,
+    sanitize_projection_value,
+)
 from .registry import AgentRegistry, SlotResolution, SlotResolver
 from .runtime_wiring import PhaseOutcome, PhaseRuntime, RuntimeWiring
 
 __all__ = [
     "AuditWriter",
+    "DeltaListener",
     "LoopContext",
     "LoopObserver",
     "LoopResult",
@@ -84,6 +103,9 @@ StopReason = Literal["completed", "paused", "context_overflow", "failed"]
 
 AuditWriter = Callable[[dict[str, Any]], str]
 """Write one audit entry and return its entry_hash."""
+
+DeltaListener = Callable[[StateDelta, RunProjection], None]
+"""Called whenever ``RunProjection`` advances by one sequence step."""
 
 
 class SlotInputFactory(Protocol):
@@ -121,6 +143,9 @@ class LoopContext:
             events; the loop drains them at the phase boundary.
         context_budget: The per-run context budget, or None when no
             budget was supplied.
+        cost_ledger: Live monotonic cost and token accounting ledger.
+        projection: Latest lightweight ``RunProjection`` snapshot.
+        activity_stream: Ordered intra-phase ``ActivityStream``.
     """
 
     run_id: str
@@ -132,6 +157,9 @@ class LoopContext:
     current_slot: str = ""
     evidence_bus: EvidenceBus | None = None
     context_budget: Any | None = None
+    cost_ledger: CostLedger | None = None
+    projection: RunProjection | None = None
+    activity_stream: ActivityStream | None = None
 
     def result(self, slot_name: str, default: Any = None) -> Any:
         """Return the output of ``slot_name`` or ``default``."""
@@ -154,6 +182,8 @@ class SlotExecution:
         events: The hot events drained at the phase boundary.
         checkpoint_id: The checkpoint written for this phase, or None.
         audit_hash: The audit entry hash for this phase, or None.
+        activity_events: Fine-grained intra-phase activity events
+            emitted during this slot execution.
     """
 
     slot_name: str
@@ -166,6 +196,7 @@ class SlotExecution:
     events: tuple[HotEvent, ...] = ()
     checkpoint_id: str | None = None
     audit_hash: str | None = None
+    activity_events: tuple[ActivityEvent, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,6 +217,10 @@ class LoopResult:
         failed: True when the walk stopped because a phase failed.
         error: The error that stopped the walk, or None.
         stop_reason: Why the walk stopped.
+        projection: Final lightweight ``RunProjection`` snapshot.
+        cost_ledger: Live ``CostLedger`` accumulated during the walk.
+        activity_events: Every intra-phase ``ActivityEvent`` emitted
+            during the walk, in order.
     """
 
     run_id: str
@@ -198,6 +233,9 @@ class LoopResult:
     failed: bool
     error: CodeGuardianError | None
     stop_reason: StopReason
+    projection: RunProjection | None = None
+    cost_ledger: CostLedger | None = None
+    activity_events: tuple[ActivityEvent, ...] = ()
 
 
 _AUDIT_PHASE_MAP: Mapping[str, str] = {
@@ -218,6 +256,16 @@ _AUDIT_PHASE_MAP: Mapping[str, str] = {
 def _now_iso() -> str:
     """Return the current UTC time as an ISO 8601 string."""
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
+
+
+def _duration_ms(started_at: str, finished_at: str) -> int:
+    """Return elapsed wall-clock milliseconds between two ISO timestamps."""
+    try:
+        start = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
+        end = datetime.fromisoformat(finished_at.replace("Z", "+00:00"))
+        return max(0, int((end - start).total_seconds() * 1000))
+    except (ValueError, AttributeError):
+        return 0
 
 
 def _audit_phase_for(slot_name: str) -> str:
@@ -267,7 +315,9 @@ def _pending_after(
     declaration order for a stable presentation.
     """
     reachable: set[str] = set()
-    stack: list[str] = [dst for dst in graph.transitions.get(current, ()) if dst is not None]
+    stack: list[str] = [
+        dst for dst in graph.transitions.get(current, ()) if dst is not None
+    ]
     while stack:
         node = stack.pop()
         if node in reachable:
@@ -278,7 +328,9 @@ def _pending_after(
                 stack.append(dst)
     completed_set = set(completed)
     return tuple(
-        name for name in graph.slot_names() if name in reachable and name not in completed_set
+        name
+        for name in graph.slot_names()
+        if name in reachable and name not in completed_set
     )
 
 
@@ -325,7 +377,8 @@ def _build_audit_entry(
         result["rolled_back"] = list(outcome.rolled_back)
     if outcome is not None and outcome.rollback_refused:
         result["rollback_refused"] = [
-            {"path": ref.rel_path, "reason": ref.reason} for ref in outcome.rollback_refused
+            {"path": ref.rel_path, "reason": ref.reason}
+            for ref in outcome.rollback_refused
         ]
     return {
         "run_id": run_id,
@@ -361,28 +414,7 @@ def _seed_registered_agents(
     store: SQLiteStore,
     resolution: SlotResolution,
 ) -> None:
-    """Seed the registered_agents table from the slot resolution.
-
-    The graph is the source of truth for the slots a pipeline runs. The
-    registry is the source of truth for which agents fill them. Both are
-    already available when this runs: the resolution maps every slot to
-    the spec that filled it. The function writes each resolved spec as
-    one row, using INSERT OR IGNORE so a registration that already
-    exists — from a prior run or an explicit registry insert — is
-    preserved.
-
-    The migration that creates the table does not seed it. The seed
-    lives here because this is the only place both the graph and the
-    registry are available at once, and because the capability tags on
-    the row belong to the graph, not to the schema. If a future change
-    adds a slot, the next run seeds it without a migration.
-
-    A missing registered_agents table (migration 007 not applied) is a
-    no-op. The FK on agent_calls.role is declarative — the project runs
-    with foreign keys off — so the loop runs whether the table exists
-    or not. Seeding when the table exists is what makes the FK
-    meaningful to a reader.
-    """
+    """Seed the registered_agents table from the slot resolution."""
     registered_at = _now_iso()
     for spec in resolution.resolved.values():
         capabilities_json = json.dumps(sorted(spec.capability_tags))
@@ -396,9 +428,131 @@ def _seed_registered_agents(
                 (spec.name, capabilities_json, spec.backend, registered_at),
             )
         except CodeGuardianError:
-            # A missing table means migration 007 has not run. The FK
-            # is declarative, so the loop continues without the seed.
             return
+
+
+def _build_progress_projection(
+    completed_count: int,
+    total_count: int,
+    *,
+    phase_elapsed_ms: int = 0,
+    phase_estimated_ms: int | None = None,
+) -> ProgressProjection:
+    """Build an honest ``ProgressProjection`` from completed and total slot counts."""
+    if total_count <= 0:
+        return ProgressProjection(
+            completed_units=0,
+            total_units=0,
+            unit_label="phases",
+            percent=None,
+            phase_elapsed_ms=phase_elapsed_ms,
+            phase_estimated_ms=phase_estimated_ms,
+            estimating=True,
+        )
+    bounded_completed = min(max(0, completed_count), total_count)
+    percent = round((bounded_completed / total_count) * 100.0, 2)
+    return ProgressProjection(
+        completed_units=bounded_completed,
+        total_units=total_count,
+        unit_label="phases",
+        percent=percent,
+        phase_elapsed_ms=phase_elapsed_ms,
+        phase_estimated_ms=phase_estimated_ms,
+        estimating=False,
+    )
+
+
+def _initial_slot_projections(
+    graph: PhaseGraph,
+    completed: Sequence[str],
+) -> tuple[SlotProjection, ...]:
+    """Build initial ordered ``SlotProjection`` tuples for every slot in ``graph``."""
+    completed_set = set(completed)
+    projections: list[SlotProjection] = []
+    for name in graph.slot_names():
+        slot_obj = graph.slot(name)
+        group = str(getattr(slot_obj, "group", "default") or "default")
+        is_done = name in completed_set
+        projections.append(
+            SlotProjection(
+                name=name,
+                group=group,
+                status="completed" if is_done else "pending",
+                attempt=1 if is_done else 0,
+            )
+        )
+    return tuple(projections)
+
+
+def _update_slot_projection(
+    slots: tuple[SlotProjection, ...],
+    slot_name: str,
+    *,
+    status: Literal[
+        "pending", "running", "completed", "failed", "skipped", "cancelled"
+    ],
+    attempt: int | None = None,
+    started_at: str | None | object = ...,
+    finished_at: str | None | object = ...,
+    duration_ms: int | None | object = ...,
+    summary: str | None = None,
+    error_code: str | None | object = ...,
+    suggested_action: str | None | object = ...,
+) -> tuple[SlotProjection, ...]:
+    """Return an updated tuple of ``SlotProjection`` entries with ``slot_name`` updated."""
+    updated: list[SlotProjection] = []
+    for item in slots:
+        if item.name != slot_name:
+            updated.append(item)
+            continue
+        updated.append(
+            SlotProjection(
+                name=item.name,
+                group=item.group,
+                status=status,
+                attempt=item.attempt if attempt is None else attempt,
+                started_at=item.started_at if started_at is ... else started_at,  # type: ignore[arg-type]
+                finished_at=item.finished_at if finished_at is ... else finished_at,  # type: ignore[arg-type]
+                duration_ms=item.duration_ms if duration_ms is ... else duration_ms,  # type: ignore[arg-type]
+                summary=item.summary if summary is None else summary,
+                error_code=item.error_code if error_code is ... else error_code,  # type: ignore[arg-type]
+                suggested_action=(
+                    item.suggested_action
+                    if suggested_action is ...
+                    else suggested_action  # type: ignore[arg-type]
+                ),
+            )
+        )
+    return tuple(updated)
+
+
+def _serialize_error_for_projection(
+    error: CodeGuardianError | None,
+) -> dict[str, Any] | None:
+    """Convert a ``CodeGuardianError`` into a sanitized projection dictionary."""
+    if error is None:
+        return None
+    if hasattr(error, "to_dict"):
+        raw = error.to_dict()
+    else:
+        raw = {
+            "code": getattr(error.code, "value", str(error.code)),
+            "message": error.message,
+            "details": dict(getattr(error, "details", {}) or {}),
+        }
+    suggested = getattr(error, "suggested_action", None)
+    if suggested and "suggested_action" not in raw:
+        raw["suggested_action"] = str(suggested)
+    return sanitize_projection_value(raw)
+
+
+def _terminal_run_status(stop_reason: StopReason) -> RunStatus:
+    """Map loop ``StopReason`` to ``RunProjection.status``."""
+    if stop_reason == "completed":
+        return "completed"
+    if stop_reason == "paused":
+        return "paused"
+    return "failed"
 
 
 async def run_loop(
@@ -423,6 +577,11 @@ async def run_loop(
     initial_results: Mapping[str, Any] | None = None,
     initial_completed: tuple[str, ...] = (),
     wiring: Any = _WIRING_AUTO,
+    cost_ledger: CostLedger | None = None,
+    projection_tracker: ProjectionTracker | None = None,
+    activity_stream: ActivityStream | None = None,
+    on_delta: DeltaListener | None = None,
+    on_activity: ActivityListener | None = None,
 ) -> LoopResult:
     """Walk ``graph`` once.
 
@@ -450,8 +609,11 @@ async def run_loop(
             ``stop_reason="context_overflow"``.
         side_effect_slots: Slot names whose agent invocation must be
             wrapped in the router's side-effect guard.
-        observer: Optional per-phase callback. Observer exceptions do
-            not stop the walk.
+        observer: Optional per-phase callback. If the observer also
+            exposes ``on_activity`` or ``on_delta`` callables, intra-phase
+            ``ActivityEvent`` milestones and ``StateDelta`` patches are
+            forwarded automatically. Observer exceptions never stop the
+            walk.
         resume_after: When set, the walk starts at the transition from
             this slot rather than the graph's entry. ``initial_results``
             must contain every prior slot's output.
@@ -460,11 +622,17 @@ async def run_loop(
         wiring: A ``RuntimeWiring`` that connects the loop to the
             verifier stack, deterministic gate, context engine,
             capability attenuation, consent gate, telemetry, workspace
-            snapshot, and audit anchor. When omitted, a default wiring
-            is constructed from ``store``, ``run_id``, ``repo_root``,
-            and ``config_home``. Pass ``wiring=None`` explicitly to
-            disable wiring entirely, which preserves the pre-fix
-            behaviour for tests that want it.
+            snapshot, and audit anchor.
+        cost_ledger: Optional live ``CostLedger``. Created automatically
+            for ``run_id`` when omitted.
+        projection_tracker: Optional ``ProjectionTracker``. Initialized
+            from ``graph`` and ``cost_ledger`` when omitted.
+        activity_stream: Optional ``ActivityStream``. Created
+            automatically for ``run_id`` when omitted.
+        on_delta: Optional listener invoked with ``(delta, projection)``
+            on every projection state transition.
+        on_activity: Optional listener invoked with each ``ActivityEvent``
+            emitted during execution.
 
     Returns:
         A ``LoopResult``. Never raises on a phase failure; the failure
@@ -487,6 +655,87 @@ async def run_loop(
 
     _seed_registered_agents(store, resolution)
 
+    ledger = cost_ledger if cost_ledger is not None else CostLedger(run_id=run_id)
+    stream = (
+        activity_stream
+        if activity_stream is not None
+        else ActivityStream(run_id=run_id)
+    )
+
+    total_slots = len(graph.slot_names())
+    if projection_tracker is not None:
+        tracker = projection_tracker
+    else:
+        initial_slots = _initial_slot_projections(graph, initial_completed)
+        initial_progress = _build_progress_projection(
+            len(initial_completed), total_slots
+        )
+        tracker = ProjectionTracker(
+            RunProjection(
+                run_id=run_id,
+                seq=0,
+                status="idle",
+                active_slot=None,
+                slots=initial_slots,
+                cost=ledger.to_projection(),
+                progress=initial_progress,
+                updated_at=_now_iso(),
+            )
+        )
+
+    if wiring is not None and hasattr(wiring, "attach_observability"):
+        with contextlib.suppress(Exception):
+            wiring.attach_observability(
+                cost_ledger=ledger,
+                activity_stream=stream,
+                projection_tracker=tracker,
+            )
+
+    projection_lock = threading.RLock()
+    all_activity_events: list[ActivityEvent] = []
+    phase_activity_events: list[ActivityEvent] = []
+
+    observer_on_activity = (
+        getattr(observer, "on_activity", None) if observer is not None else None
+    )
+    observer_on_delta = (
+        getattr(observer, "on_delta", None) if observer is not None else None
+    )
+
+    def _emit_delta(delta: StateDelta, proj: RunProjection) -> None:
+        if on_delta is not None:
+            with contextlib.suppress(Exception):
+                on_delta(delta, proj)
+        if callable(observer_on_delta):
+            with contextlib.suppress(Exception):
+                observer_on_delta(delta, proj)
+
+    def _advance_projection(**kwargs: Any) -> RunProjection:
+        with projection_lock:
+            proj, delta = tracker.advance(**kwargs)
+        _emit_delta(delta, proj)
+        return proj
+
+    def _handle_activity(event: ActivityEvent) -> None:
+        all_activity_events.append(event)
+        phase_activity_events.append(event)
+        if on_activity is not None:
+            with contextlib.suppress(Exception):
+                on_activity(event)
+        if callable(observer_on_activity):
+            with contextlib.suppress(Exception):
+                observer_on_activity(event)
+
+    def _handle_cost_update(cost_proj: CostProjection) -> None:
+        with projection_lock:
+            if tracker.current.cost == cost_proj:
+                return
+            proj, delta = tracker.advance(cost=cost_proj, updated_at=_now_iso())
+        _emit_delta(delta, proj)
+
+    unsub_activity = stream.subscribe(_handle_activity)
+    unsub_cost = ledger.subscribe(_handle_cost_update)
+
     bus = EvidenceBus()
 
     results: dict[str, Any] = dict(initial_results or {})
@@ -506,255 +755,385 @@ async def run_loop(
     final_error: CodeGuardianError | None = None
     cancelled_exception: asyncio.CancelledError | None = None
 
-    while current is not None:
-        if _is_paused(store, run_id):
-            stop_reason = "paused"
-            break
-
-        if wiring is not None:
-            token = getattr(wiring, "_cancellation_token", None)
-            if token is not None and token.is_set():
+    try:
+        while current is not None:
+            if _is_paused(store, run_id):
                 stop_reason = "paused"
                 break
 
-        if context_budget is not None:
-            try:
-                if context_budget.check() == "refuse":
-                    snapshot = context_budget.snapshot(role="orchestrator")
-                    from .evidence import ContextBudgetExceeded
+            if wiring is not None:
+                token = getattr(wiring, "_cancellation_token", None)
+                if token is not None and token.is_set():
+                    stop_reason = "paused"
+                    break
 
-                    bus.push(
-                        ContextBudgetExceeded(
-                            role="orchestrator",
-                            fill_percent=float(snapshot.get("fill_percent", 0.0)),
-                            snapshot=dict(snapshot),
+            if context_budget is not None:
+                try:
+                    if context_budget.check() == "refuse":
+                        snapshot = context_budget.snapshot(role="orchestrator")
+                        from .evidence import ContextBudgetExceeded
+
+                        bus.push(
+                            ContextBudgetExceeded(
+                                role="orchestrator",
+                                fill_percent=float(snapshot.get("fill_percent", 0.0)),
+                                snapshot=dict(snapshot),
+                            )
                         )
+                        final_error = CodeGuardianError(
+                            ErrorCode.SYS_INTERNAL,
+                            "context budget refused further execution",
+                            details={"slot": current},
+                        )
+                        stop_reason = "context_overflow"
+                        break
+                except Exception:
+                    pass
+
+            slot = graph.slot(current)
+            agent_spec = resolved[current]
+            gate_pair = get_gate(slot.gate)
+
+            with contextlib.suppress(Exception):
+                supervisor.heartbeat(run_id)
+
+            started_at = _now_iso()
+            phase_activity_events.clear()
+
+            with projection_lock:
+                prev_slot = next(
+                    (item for item in tracker.current.slots if item.name == current),
+                    None,
+                )
+                next_attempt = (prev_slot.attempt + 1) if prev_slot is not None else 1
+                running_slots = _update_slot_projection(
+                    tracker.current.slots,
+                    current,
+                    status="running",
+                    attempt=next_attempt,
+                    started_at=started_at,
+                    finished_at=None,
+                    duration_ms=None,
+                    error_code=None,
+                    suggested_action=None,
+                )
+            running_proj = _advance_projection(
+                status="running",
+                active_slot=current,
+                slots=running_slots,
+                cost=ledger.to_projection(),
+                progress=_build_progress_projection(len(completed), total_slots),
+                updated_at=started_at,
+            )
+
+            output: Any = None
+            phase_error: CodeGuardianError | None = None
+            ok = True
+            cancelled = False
+
+            entry_context = LoopContext(
+                run_id=run_id,
+                graph_name=graph.name,
+                repo_url=repo_url,
+                commit_hash=commit_hash,
+                clone_root=clone_root,
+                results=dict(results),
+                current_slot=current,
+                evidence_bus=bus,
+                context_budget=context_budget,
+                cost_ledger=ledger,
+                projection=running_proj,
+                activity_stream=stream,
+            )
+
+            runtime = PhaseRuntime(slot=slot)
+            if wiring is not None:
+                runtime = wiring.before_phase(slot, entry_context)
+                if runtime.context_refused:
+                    final_error = CodeGuardianError(
+                        ErrorCode.SYS_INTERNAL,
+                        f"context engine refused slot {current!r}",
+                        details={"slot": current},
                     )
                     stop_reason = "context_overflow"
                     break
-            except Exception:
-                pass
 
-        slot = graph.slot(current)
-        agent_spec = resolved[current]
-        gate_pair = get_gate(slot.gate)
-
-        with contextlib.suppress(Exception):
-            supervisor.heartbeat(run_id)
-
-        started_at = _now_iso()
-        output: Any = None
-        phase_error: CodeGuardianError | None = None
-        ok = True
-        cancelled = False
-
-        entry_context = LoopContext(
-            run_id=run_id,
-            graph_name=graph.name,
-            repo_url=repo_url,
-            commit_hash=commit_hash,
-            clone_root=clone_root,
-            results=dict(results),
-            current_slot=current,
-            evidence_bus=bus,
-            context_budget=context_budget,
-        )
-
-        runtime = PhaseRuntime(slot=slot)
-        if wiring is not None:
-            runtime = wiring.before_phase(slot, entry_context)
-            if runtime.context_refused:
-                stop_reason = "context_overflow"
-                break
-
-        try:
-            gate_pair.entry(
-                PhaseContext(
-                    run_id=run_id,
-                    repo_url=repo_url,
-                    commit_hash=commit_hash,
-                    clone_root=clone_root,
-                    results=dict(results),
-                    evidence=bus.peek(),
+            try:
+                gate_pair.entry(
+                    PhaseContext(
+                        run_id=run_id,
+                        repo_url=repo_url,
+                        commit_hash=commit_hash,
+                        clone_root=clone_root,
+                        results=dict(results),
+                        evidence=bus.peek(),
+                    )
                 )
-            )
 
-            agent_input = input_factory.build(current, entry_context)
+                agent_input = input_factory.build(current, entry_context)
 
-            if wiring is not None:
-                if current in side_effect_slots:
-                    with side_effect_guard():
+                if wiring is not None:
+                    if current in side_effect_slots:
+                        with side_effect_guard():
+                            output = await wiring.around_agent(
+                                slot, agent_spec, agent_input, runtime, entry_context
+                            )
+                    else:
                         output = await wiring.around_agent(
                             slot, agent_spec, agent_input, runtime, entry_context
                         )
                 else:
-                    output = await wiring.around_agent(
-                        slot, agent_spec, agent_input, runtime, entry_context
-                    )
-            else:
-                if current in side_effect_slots:
-                    with side_effect_guard():
+                    if current in side_effect_slots:
+                        with side_effect_guard():
+                            output = await agent_spec.agent.run(agent_input)
+                    else:
                         output = await agent_spec.agent.run(agent_input)
-                else:
-                    output = await agent_spec.agent.run(agent_input)
 
-            results[current] = output
+                results[current] = output
 
-            gate_pair.exit(
-                PhaseContext(
-                    run_id=run_id,
-                    repo_url=repo_url,
-                    commit_hash=commit_hash,
-                    clone_root=clone_root,
-                    results=dict(results),
-                    evidence=bus.peek(),
+                gate_pair.exit(
+                    PhaseContext(
+                        run_id=run_id,
+                        repo_url=repo_url,
+                        commit_hash=commit_hash,
+                        clone_root=clone_root,
+                        results=dict(results),
+                        evidence=bus.peek(),
+                    )
                 )
-            )
-        except CancellationRequested as exc:
-            ok = False
-            cancelled = True
-            phase_error = CodeGuardianError(
-                ErrorCode.SYS_INTERNAL,
-                f"phase {current!r} cancelled: {exc.reason}",
-                details={"slot": current, "reason": exc.reason},
-            )
-        except asyncio.CancelledError as exc:
-            ok = False
-            cancelled = True
-            cancelled_exception = exc
-            phase_error = CodeGuardianError(
-                ErrorCode.SYS_INTERNAL,
-                f"phase {current!r} cancelled",
-                details={"slot": current},
-            )
-        except CodeGuardianError as exc:
-            ok = False
-            phase_error = exc
-        except Exception as exc:
-            ok = False
-            phase_error = CodeGuardianError(
-                ErrorCode.SYS_INTERNAL,
-                f"agent {agent_spec.name!r} raised {type(exc).__name__}: {exc}",
-                details={"slot": current},
-            )
-
-        finished_at = _now_iso()
-        drained = bus.drain()
-        all_events.extend(drained)
-
-        checkpoint_id: str | None = None
-        if ok:
-            try:
-                checkpoint_id = write_checkpoint(
-                    store,
-                    run_id=run_id,
-                    phase=current,
-                    state={},
-                    artifacts={},
-                    completed_phases=(*completed, current),
-                    pending_phases=_pending_after(graph, current, (*completed, current)),
-                    retries=0,
+            except CancellationRequested as exc:
+                ok = False
+                cancelled = True
+                phase_error = CodeGuardianError(
+                    ErrorCode.SYS_INTERNAL,
+                    f"phase {current!r} cancelled: {exc.reason}",
+                    details={"slot": current, "reason": exc.reason},
                 )
-                checkpoint_ids.append(checkpoint_id)
+            except asyncio.CancelledError as exc:
+                ok = False
+                cancelled = True
+                cancelled_exception = exc
+                phase_error = CodeGuardianError(
+                    ErrorCode.SYS_INTERNAL,
+                    f"phase {current!r} cancelled",
+                    details={"slot": current},
+                )
             except CodeGuardianError as exc:
                 ok = False
                 phase_error = exc
-
-        execution = SlotExecution(
-            slot_name=current,
-            agent_name=agent_spec.name,
-            started_at=started_at,
-            finished_at=finished_at,
-            ok=ok,
-            output=output,
-            error=phase_error,
-            events=drained,
-            checkpoint_id=checkpoint_id,
-        )
-
-        if observer is not None:
-            with contextlib.suppress(Exception):
-                observer(current, execution, entry_context)
-
-        post_observer = bus.drain()
-        if post_observer:
-            all_events.extend(post_observer)
-            execution = replace(execution, events=drained + post_observer)
-
-        outcome = PhaseOutcome()
-        if wiring is not None:
-            try:
-                outcome = await wiring.after_phase(slot, execution, runtime, entry_context)
             except Exception as exc:
+                ok = False
+                phase_error = CodeGuardianError(
+                    ErrorCode.SYS_INTERNAL,
+                    f"agent {agent_spec.name!r} raised {type(exc).__name__}: {exc}",
+                    details={"slot": current},
+                )
+
+            finished_at = _now_iso()
+            drained = bus.drain()
+            all_events.extend(drained)
+
+            checkpoint_id: str | None = None
+            if ok:
+                try:
+                    checkpoint_id = write_checkpoint(
+                        store,
+                        run_id=run_id,
+                        phase=current,
+                        state={},
+                        artifacts={},
+                        completed_phases=(*completed, current),
+                        pending_phases=_pending_after(
+                            graph, current, (*completed, current)
+                        ),
+                        retries=0,
+                    )
+                    checkpoint_ids.append(checkpoint_id)
+                except CodeGuardianError as exc:
+                    ok = False
+                    phase_error = exc
+
+            slot_status: Literal["completed", "failed", "cancelled"]
+            if ok:
+                slot_status = "completed"
+            elif cancelled:
+                slot_status = "cancelled"
+            else:
+                slot_status = "failed"
+
+            elapsed_ms = _duration_ms(started_at, finished_at)
+            err_code_str = (
+                getattr(phase_error.code, "value", str(phase_error.code))
+                if phase_error is not None
+                else None
+            )
+            suggested_action = (
+                getattr(phase_error, "suggested_action", None)
+                if phase_error is not None
+                else None
+            )
+            slot_summary = (
+                f"{agent_spec.name} completed"
+                if ok
+                else (
+                    phase_error.message[:200] if phase_error is not None else "failed"
+                )
+            )
+
+            with projection_lock:
+                post_slot_list = _update_slot_projection(
+                    tracker.current.slots,
+                    current,
+                    status=slot_status,
+                    started_at=started_at,
+                    finished_at=finished_at,
+                    duration_ms=elapsed_ms,
+                    summary=slot_summary,
+                    error_code=err_code_str,
+                    suggested_action=suggested_action,
+                )
+            completed_so_far = len(completed) + (1 if ok else 0)
+            post_proj = _advance_projection(
+                slots=post_slot_list,
+                cost=ledger.to_projection(),
+                progress=_build_progress_projection(
+                    completed_so_far,
+                    total_slots,
+                    phase_elapsed_ms=elapsed_ms,
+                ),
+                error=_serialize_error_for_projection(phase_error) if not ok else None,
+                updated_at=finished_at,
+            )
+
+            post_context = replace(
+                entry_context,
+                results=dict(results),
+                projection=post_proj,
+            )
+
+            execution = SlotExecution(
+                slot_name=current,
+                agent_name=agent_spec.name,
+                started_at=started_at,
+                finished_at=finished_at,
+                ok=ok,
+                output=output,
+                error=phase_error,
+                events=drained,
+                checkpoint_id=checkpoint_id,
+                activity_events=tuple(phase_activity_events),
+            )
+
+            if observer is not None:
+                with contextlib.suppress(Exception):
+                    observer(current, execution, post_context)
+
+            post_observer = bus.drain()
+            if post_observer:
+                all_events.extend(post_observer)
+                execution = replace(
+                    execution,
+                    events=drained + post_observer,
+                    activity_events=tuple(phase_activity_events),
+                )
+            elif len(phase_activity_events) != len(execution.activity_events):
+                execution = replace(
+                    execution,
+                    activity_events=tuple(phase_activity_events),
+                )
+
+            outcome = PhaseOutcome()
+            if wiring is not None:
+                try:
+                    outcome = await wiring.after_phase(
+                        slot, execution, runtime, post_context
+                    )
+                except Exception as exc:
+                    executions.append(execution)
+                    final_error = CodeGuardianError(
+                        ErrorCode.SYS_INTERNAL,
+                        f"wiring.after_phase failed: {exc}",
+                        details={"slot": current},
+                    )
+                    stop_reason = "failed"
+                    break
+
+            if ok:
+                completed.append(current)
+
+            audit_hash: str | None = None
+            try:
+                audit_entry = _build_audit_entry(
+                    run_id=run_id,
+                    slot_name=current,
+                    agent_name=agent_spec.name,
+                    execution=execution,
+                    checkpoint_id=checkpoint_id,
+                    outcome=outcome,
+                )
+                audit_hash = audit_writer(audit_entry)
+                audit_hashes.append(audit_hash)
+                entries_for_anchor.append({**audit_entry, "entry_hash": audit_hash})
+            except CodeGuardianError as exc:
+                execution = replace(execution, audit_hash=None)
+                executions.append(execution)
+                final_error = exc
+                stop_reason = "failed"
+                break
+            except Exception as exc:
+                execution = replace(execution, audit_hash=None)
                 executions.append(execution)
                 final_error = CodeGuardianError(
                     ErrorCode.SYS_INTERNAL,
-                    f"wiring.after_phase failed: {exc}",
+                    f"audit write failed: {exc}",
                     details={"slot": current},
                 )
                 stop_reason = "failed"
                 break
 
-        if ok:
-            completed.append(current)
-
-        audit_hash: str | None = None
-        try:
-            audit_entry = _build_audit_entry(
-                run_id=run_id,
-                slot_name=current,
-                agent_name=agent_spec.name,
-                execution=execution,
-                checkpoint_id=checkpoint_id,
-                outcome=outcome,
-            )
-            audit_hash = audit_writer(audit_entry)
-            audit_hashes.append(audit_hash)
-            entries_for_anchor.append({**audit_entry, "entry_hash": audit_hash})
-        except CodeGuardianError as exc:
-            execution = replace(execution, audit_hash=None)
+            execution = replace(execution, audit_hash=audit_hash)
             executions.append(execution)
-            final_error = exc
-            stop_reason = "failed"
-            break
-        except Exception as exc:
-            execution = replace(execution, audit_hash=None)
-            executions.append(execution)
-            final_error = CodeGuardianError(
-                ErrorCode.SYS_INTERNAL,
-                f"audit write failed: {exc}",
-                details={"slot": current},
-            )
-            stop_reason = "failed"
-            break
 
-        execution = replace(execution, audit_hash=audit_hash)
-        executions.append(execution)
+            if not ok:
+                stop_reason = "paused" if cancelled else "failed"
+                final_error = phase_error
+                break
 
-        if not ok:
-            stop_reason = "paused" if cancelled else "failed"
-            final_error = phase_error
-            break
+            current = _choose_next(graph, current, resolved)
 
-        current = _choose_next(graph, current, resolved)
+        final_proj = _advance_projection(
+            status=_terminal_run_status(stop_reason),
+            active_slot=None,
+            cost=ledger.to_projection(),
+            progress=_build_progress_projection(len(completed), total_slots),
+            audit_head=audit_hashes[-1] if audit_hashes else tracker.current.audit_head,
+            error=_serialize_error_for_projection(final_error),
+            updated_at=_now_iso(),
+        )
 
-    loop_result = LoopResult(
-        run_id=run_id,
-        graph_name=graph.name,
-        completed_phases=tuple(completed),
-        slot_executions=tuple(executions),
-        checkpoint_ids=tuple(checkpoint_ids),
-        audit_hashes=tuple(audit_hashes),
-        hot_events=tuple(all_events),
-        failed=(stop_reason == "failed"),
-        error=final_error,
-        stop_reason=stop_reason,
-    )
+        loop_result = LoopResult(
+            run_id=run_id,
+            graph_name=graph.name,
+            completed_phases=tuple(completed),
+            slot_executions=tuple(executions),
+            checkpoint_ids=tuple(checkpoint_ids),
+            audit_hashes=tuple(audit_hashes),
+            hot_events=tuple(all_events),
+            failed=(stop_reason == "failed"),
+            error=final_error,
+            stop_reason=stop_reason,
+            projection=final_proj,
+            cost_ledger=ledger,
+            activity_events=tuple(all_activity_events),
+        )
 
-    if wiring is not None:
-        await wiring.after_run(loop_result, entries_for_anchor)
+        if wiring is not None:
+            await wiring.after_run(loop_result, entries_for_anchor)
 
-    if cancelled_exception is not None:
-        raise cancelled_exception
+        if cancelled_exception is not None:
+            raise cancelled_exception
 
-    return loop_result
+        return loop_result
+    finally:
+        unsub_activity()
+        unsub_cost()

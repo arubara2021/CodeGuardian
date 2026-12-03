@@ -18,7 +18,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.storage import MigrationRunner, SkillStore, SQLiteStore
 
@@ -112,7 +111,9 @@ class TestAddAndGet:
         assert loaded is not None
         assert "body 2" in loaded["body"]
 
-    def test_add_rejects_wrong_embedding_dimension(self, skill_store: SkillStore) -> None:
+    def test_add_rejects_wrong_embedding_dimension(
+        self, skill_store: SkillStore
+    ) -> None:
         with pytest.raises(CodeGuardianError) as exc_info:
             skill_store.add("test-skill", _frontmatter(), "body", embedding=[0.0] * 10)
         assert exc_info.value.code is ErrorCode.STORAGE_SCHEMA_INVALID
@@ -194,7 +195,9 @@ class TestSearch:
         skill_store.add("a-skill", _frontmatter("a-skill"), "body")
         assert skill_store.search_semantic(_embedding()) == []
 
-    def test_semantic_search_rejects_wrong_dimension(self, skill_store: SkillStore) -> None:
+    def test_semantic_search_rejects_wrong_dimension(
+        self, skill_store: SkillStore
+    ) -> None:
         with pytest.raises(CodeGuardianError) as exc_info:
             skill_store.search_semantic([0.0] * 10)
         assert exc_info.value.code is ErrorCode.STORAGE_SCHEMA_INVALID
@@ -216,7 +219,9 @@ class TestFeedbackAndRebuild:
             skill_store.record_feedback("test-skill", "run-1", "not-a-real-outcome")
         assert exc_info.value.code is ErrorCode.STORAGE_SCHEMA_INVALID
 
-    def test_record_feedback_rejects_unknown_skill(self, skill_store: SkillStore) -> None:
+    def test_record_feedback_rejects_unknown_skill(
+        self, skill_store: SkillStore
+    ) -> None:
         with pytest.raises(CodeGuardianError) as exc_info:
             skill_store.record_feedback("does-not-exist", "run-1", "success")
         assert exc_info.value.code is ErrorCode.STORAGE_SCHEMA_INVALID

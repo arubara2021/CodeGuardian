@@ -6,9 +6,9 @@ import asyncio
 from typing import Any
 
 import pytest
-
 from codeguardian.core.agents._loop import GenerationResult
 from codeguardian.core.agents._verifier_common import ExecutionOutcome
+from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.orchestrator.deterministic_gate import (
     CheckOutcome,
     DeterministicGateResult,
@@ -62,7 +62,9 @@ def passing_verifier(verifier_type: str = "correctness") -> FakeVerifierResult:
     return FakeVerifierResult("pass", verifier_type)
 
 
-def failing_verifier(verifier_type: str = "correctness", reason: str = "bad") -> FakeVerifierResult:
+def failing_verifier(
+    verifier_type: str = "correctness", reason: str = "bad"
+) -> FakeVerifierResult:
     return FakeVerifierResult("fail", verifier_type, reason)
 
 
@@ -156,7 +158,9 @@ class TestDeterministicGate:
         sandbox = FakeGateSandbox(
             [
                 ExecutionOutcome(exit_code=0, stdout="", stderr=""),
-                ExecutionOutcome(exit_code=1, stdout="", stderr="AssertionError: drift"),
+                ExecutionOutcome(
+                    exit_code=1, stdout="", stderr="AssertionError: drift"
+                ),
             ]
         )
         applied: list[str] = []
@@ -535,20 +539,26 @@ class TestVerifierPanel:
 
 class TestDiffPathRejection:
     def test_absolute_path_rejected(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(CodeGuardianError) as exc_info:
             parse_diff_paths("--- /etc/passwd\n+++ /etc/passwd\n")
+        assert exc_info.value.code is ErrorCode.SYS_INVARIANT_VIOLATED
 
     def test_traversal_rejected(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(CodeGuardianError) as exc_info:
             parse_diff_paths("--- a/../../etc/passwd\n+++ b/../../etc/passwd\n")
+        assert exc_info.value.code is ErrorCode.SYS_INVARIANT_VIOLATED
 
     def test_symlink_creation_rejected(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(CodeGuardianError) as exc_info:
             parse_diff_paths("new file mode 120000\n--- /dev/null\n+++ b/link\n")
+        assert exc_info.value.code is ErrorCode.SYS_INVARIANT_VIOLATED
 
     def test_nested_traversal_rejected(self) -> None:
-        with pytest.raises(ValueError):
-            parse_diff_paths("--- a/src/../../../etc/passwd\n+++ b/src/../../../etc/passwd\n")
+        with pytest.raises(CodeGuardianError) as exc_info:
+            parse_diff_paths(
+                "--- a/src/../../../etc/passwd\n+++ b/src/../../../etc/passwd\n"
+            )
+        assert exc_info.value.code is ErrorCode.SYS_INVARIANT_VIOLATED
 
     def test_normal_path_accepted(self) -> None:
         paths = parse_diff_paths("--- a/src/foo.py\n+++ b/src/foo.py\n")

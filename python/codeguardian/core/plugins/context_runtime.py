@@ -52,7 +52,9 @@ __all__ = [
 
 
 _CURRENT_CPG: ContextVar[Any | None] = ContextVar("_cg_current_cpg", default=None)
-_CURRENT_CLONE_ROOT: ContextVar[Path | None] = ContextVar("_cg_current_clone_root", default=None)
+_CURRENT_CLONE_ROOT: ContextVar[Path | None] = ContextVar(
+    "_cg_current_clone_root", default=None
+)
 
 
 def current_cpg() -> Any:

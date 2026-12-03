@@ -13,7 +13,6 @@ import ast
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError
 from codeguardian.core.prompts import (
     MissingVariableError,
@@ -55,21 +54,29 @@ def send(self, request: object) -> object:
 
 @pytest.fixture(scope="module")
 def rendered() -> str:
-    return render_prompt("writer", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT).rendered
+    return render_prompt(
+        "writer", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+    ).rendered
 
 
 class TestWriterRender:
     def test_renders_without_error(self) -> None:
-        result = render_prompt("writer", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "writer", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.role == "writer"
         assert result.version == "1.0.0"
 
     def test_mode_is_auto_edit(self) -> None:
-        result = render_prompt("writer", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "writer", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.frontmatter.get("mode") == "auto-edit"
 
     def test_role_declared_in_frontmatter(self) -> None:
-        result = render_prompt("writer", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "writer", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.frontmatter.get("role") == "writer"
 
     def test_all_variables_substituted(self, rendered: str) -> None:
@@ -159,7 +166,9 @@ class TestWriterSchemaCompat:
         ast.parse(out.content)
 
     def test_refused_line_accepted(self) -> None:
-        out = validate_output("writer", "REFUSED: directive requires removing a live parameter")
+        out = validate_output(
+            "writer", "REFUSED: directive requires removing a live parameter"
+        )
         assert out.is_refusal is True
         assert "live parameter" in out.refusal_reason
 

@@ -1,0 +1,31 @@
+[package]
+name = "codeguardian-tui"
+description = "Interactive Ratatui and tachyonfx terminal control plane for CodeGuardian"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[[bin]]
+name = "codeguardian-tui"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+crossterm = { workspace = true }
+futures-util = { workspace = true }
+ratatui = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+syntect = { workspace = true }
+tachyonfx = { workspace = true }
+thiserror = { workspace = true }
+throbber-widgets-tui = { workspace = true }
+tokio = { workspace = true }
+tokio-tungstenite = { workspace = true }
+tui-scrollview = { workspace = true }
+tui-textarea = { workspace = true }
+tui-tree-widget = { workspace = true }

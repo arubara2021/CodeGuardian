@@ -232,11 +232,15 @@ def build_edges(
     for name in sorted(frontmatters.keys()):
         frontmatter = frontmatters[name]
 
-        prereqs, prereq_warnings = _frontmatter_string_list(frontmatter, "prerequisites", name)
+        prereqs, prereq_warnings = _frontmatter_string_list(
+            frontmatter, "prerequisites", name
+        )
         warnings.extend(prereq_warnings)
         for prereq in prereqs:
             if prereq not in skill_names:
-                warnings.append(f"{name}: prerequisite {prereq!r} is not in the scanned set")
+                warnings.append(
+                    f"{name}: prerequisite {prereq!r} is not in the scanned set"
+                )
                 continue
             edges.append(
                 _make_edge(
@@ -247,7 +251,9 @@ def build_edges(
                 )
             )
 
-        provides, provides_warnings = _frontmatter_string_list(frontmatter, "provides", name)
+        provides, provides_warnings = _frontmatter_string_list(
+            frontmatter, "provides", name
+        )
         warnings.extend(provides_warnings)
         for provided in provides:
             edges.append(
@@ -259,7 +265,9 @@ def build_edges(
                 )
             )
 
-        consumes, consumes_warnings = _frontmatter_string_list(frontmatter, "consumes", name)
+        consumes, consumes_warnings = _frontmatter_string_list(
+            frontmatter, "consumes", name
+        )
         warnings.extend(consumes_warnings)
         for consumed in consumes:
             edges.append(
@@ -271,7 +279,9 @@ def build_edges(
                 )
             )
 
-        supersedes, supersedes_warnings = _frontmatter_string_list(frontmatter, "supersedes", name)
+        supersedes, supersedes_warnings = _frontmatter_string_list(
+            frontmatter, "supersedes", name
+        )
         warnings.extend(supersedes_warnings)
         for superseded in supersedes:
             if superseded not in skill_names:
@@ -289,7 +299,9 @@ def build_edges(
             )
 
     if embeddings and 0.0 < semantic_threshold < 1.0:
-        filtered = {name: vec for name, vec in embeddings.items() if name in skill_names}
+        filtered = {
+            name: vec for name, vec in embeddings.items() if name in skill_names
+        }
         edges.extend(_semantic_edges(filtered, semantic_threshold))
 
     for cycle in detect_cycles(edges):

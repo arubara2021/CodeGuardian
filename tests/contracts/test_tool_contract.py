@@ -5,10 +5,9 @@ from __future__ import annotations
 import shutil
 
 import pytest
-from jsonschema import Draft202012Validator
-
 from codeguardian.core.errors import CodeGuardianError
 from codeguardian.core.plugins import PluginRegistry
+from jsonschema import Draft202012Validator
 
 _TOOL_NAMES = ("ast-grep", "code-analysis")
 
@@ -19,13 +18,17 @@ def registry() -> PluginRegistry:
 
 
 @pytest.mark.parametrize("tool_name", _TOOL_NAMES)
-def test_input_schema_is_valid_json_schema(registry: PluginRegistry, tool_name: str) -> None:
+def test_input_schema_is_valid_json_schema(
+    registry: PluginRegistry, tool_name: str
+) -> None:
     plugin = registry.get_tool(tool_name).plugin
     Draft202012Validator.check_schema(plugin.input_schema)
 
 
 @pytest.mark.parametrize("tool_name", _TOOL_NAMES)
-def test_output_schema_is_valid_json_schema(registry: PluginRegistry, tool_name: str) -> None:
+def test_output_schema_is_valid_json_schema(
+    registry: PluginRegistry, tool_name: str
+) -> None:
     plugin = registry.get_tool(tool_name).plugin
     Draft202012Validator.check_schema(plugin.output_schema)
 
@@ -40,7 +43,9 @@ def test_input_schema_validates_against_schema_itself(
 
 
 @pytest.mark.parametrize("tool_name", _TOOL_NAMES)
-async def test_call_with_invalid_input_raises(registry: PluginRegistry, tool_name: str) -> None:
+async def test_call_with_invalid_input_raises(
+    registry: PluginRegistry, tool_name: str
+) -> None:
     barrier = registry.get_tool(tool_name)
     with pytest.raises(CodeGuardianError):
         await barrier.call_async("call", {})
@@ -66,7 +71,9 @@ async def test_ast_grep_returns_matches_or_raises_not_implemented(
     assert isinstance(result["matches"], list)
 
 
-async def test_code_analysis_dead_code_on_sample(registry: PluginRegistry, tmp_path) -> None:
+async def test_code_analysis_dead_code_on_sample(
+    registry: PluginRegistry, tmp_path
+) -> None:
     sample = tmp_path / "sample.py"
     sample.write_text(
         "def used():\n"
@@ -77,7 +84,9 @@ async def test_code_analysis_dead_code_on_sample(registry: PluginRegistry, tmp_p
         "    return used()\n"
     )
     barrier = registry.get_tool("code-analysis")
-    result = await barrier.call_async("call", {"path": str(sample), "analysis": "dead-code"})
+    result = await barrier.call_async(
+        "call", {"path": str(sample), "analysis": "dead-code"}
+    )
     assert isinstance(result, dict)
     dead = result["dead_code"]
     names = [entry["function"] for entry in dead]
@@ -92,7 +101,9 @@ async def test_code_analysis_complexity_returns_with_note(
     sample = tmp_path / "sample.py"
     sample.write_text("def f():\n    return 1\n")
     barrier = registry.get_tool("code-analysis")
-    result = await barrier.call_async("call", {"path": str(sample), "analysis": "complexity"})
+    result = await barrier.call_async(
+        "call", {"path": str(sample), "analysis": "complexity"}
+    )
     assert isinstance(result, dict)
     assert result["complexity"] == {}
     assert "notes" in result
@@ -115,5 +126,7 @@ async def test_call_output_validates_against_schema(
     else:
         sample = tmp_path / "sample.py"
         sample.write_text("def f():\n    return 1\n")
-        result = await barrier.call_async("call", {"path": str(sample), "analysis": "all"})
+        result = await barrier.call_async(
+            "call", {"path": str(sample), "analysis": "all"}
+        )
     Draft202012Validator(plugin.output_schema).validate(result)

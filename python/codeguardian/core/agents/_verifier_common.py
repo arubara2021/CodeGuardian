@@ -80,8 +80,7 @@ def diff_stats(diff: str) -> dict[str, Any]:
         if line.startswith("+++") or line.startswith("---"):
             if line.startswith("+++ "):
                 path = line[4:].strip()
-                if path.startswith("b/"):
-                    path = path[2:]
+                path = path.removeprefix("b/")
                 files.add(path)
             continue
         if line.startswith("+"):

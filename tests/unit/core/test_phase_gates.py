@@ -7,7 +7,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError
 from codeguardian.core.orchestrator.consent import (
     ApplyRequest,
@@ -89,7 +88,9 @@ class TestReconGate:
 class TestBlastGate:
     def test_passes_with_valid_recommendations(self) -> None:
         for value in ("proceed", "review", "block"):
-            ctx = make_context(results={"blast": SimpleNamespace(recommendation_adjusted=value)})
+            ctx = make_context(
+                results={"blast": SimpleNamespace(recommendation_adjusted=value)}
+            )
             Gates.blast_exit(ctx)
 
     def test_fails_without_result(self) -> None:
@@ -98,7 +99,9 @@ class TestBlastGate:
             Gates.blast_exit(ctx)
 
     def test_fails_with_invalid_recommendation(self) -> None:
-        ctx = make_context(results={"blast": SimpleNamespace(recommendation_adjusted="unknown")})
+        ctx = make_context(
+            results={"blast": SimpleNamespace(recommendation_adjusted="unknown")}
+        )
         with pytest.raises(CodeGuardianError):
             Gates.blast_exit(ctx)
 
@@ -111,27 +114,37 @@ class TestAnalystGate:
         Gates.analyst_exit(ctx)
 
     def test_fails_with_refusal(self) -> None:
-        ctx = make_context(results={"analyst": SimpleNamespace(is_refusal=True, needs_input=False)})
+        ctx = make_context(
+            results={"analyst": SimpleNamespace(is_refusal=True, needs_input=False)}
+        )
         with pytest.raises(CodeGuardianError):
             Gates.analyst_exit(ctx)
 
     def test_fails_with_needs_input(self) -> None:
-        ctx = make_context(results={"analyst": SimpleNamespace(is_refusal=False, needs_input=True)})
+        ctx = make_context(
+            results={"analyst": SimpleNamespace(is_refusal=False, needs_input=True)}
+        )
         with pytest.raises(CodeGuardianError):
             Gates.analyst_exit(ctx)
 
 
 class TestTesterGate:
     def test_passes_with_valid(self) -> None:
-        ctx = make_context(results={"tester": SimpleNamespace(is_valid=True, is_refusal=False)})
+        ctx = make_context(
+            results={"tester": SimpleNamespace(is_valid=True, is_refusal=False)}
+        )
         Gates.tester_exit(ctx)
 
     def test_passes_with_refusal(self) -> None:
-        ctx = make_context(results={"tester": SimpleNamespace(is_valid=False, is_refusal=True)})
+        ctx = make_context(
+            results={"tester": SimpleNamespace(is_valid=False, is_refusal=True)}
+        )
         Gates.tester_exit(ctx)
 
     def test_fails_with_invalid_unrefused(self) -> None:
-        ctx = make_context(results={"tester": SimpleNamespace(is_valid=False, is_refusal=False)})
+        ctx = make_context(
+            results={"tester": SimpleNamespace(is_valid=False, is_refusal=False)}
+        )
         with pytest.raises(CodeGuardianError):
             Gates.tester_exit(ctx)
 
@@ -144,11 +157,15 @@ class TestWriterGate:
         Gates.writer_exit(ctx)
 
     def test_passes_with_refusal(self) -> None:
-        ctx = make_context(results={"writer": SimpleNamespace(candidates=(), is_refusal=True)})
+        ctx = make_context(
+            results={"writer": SimpleNamespace(candidates=(), is_refusal=True)}
+        )
         Gates.writer_exit(ctx)
 
     def test_fails_with_empty_unrefused(self) -> None:
-        ctx = make_context(results={"writer": SimpleNamespace(candidates=(), is_refusal=False)})
+        ctx = make_context(
+            results={"writer": SimpleNamespace(candidates=(), is_refusal=False)}
+        )
         with pytest.raises(CodeGuardianError):
             Gates.writer_exit(ctx)
 
@@ -178,7 +195,9 @@ class TestVerifierGates:
         for value in ("pass", "fail", "uncertain", "refused"):
             ctx = make_context(
                 results={
-                    "verifier_correctness": SimpleNamespace(verdict=SimpleNamespace(verdict=value))
+                    "verifier_correctness": SimpleNamespace(
+                        verdict=SimpleNamespace(verdict=value)
+                    )
                 }
             )
             Gates.verifier_exit(ctx)
@@ -186,7 +205,9 @@ class TestVerifierGates:
     def test_exit_fails_with_invalid_verdict(self) -> None:
         ctx = make_context(
             results={
-                "verifier_correctness": SimpleNamespace(verdict=SimpleNamespace(verdict="invalid"))
+                "verifier_correctness": SimpleNamespace(
+                    verdict=SimpleNamespace(verdict="invalid")
+                )
             }
         )
         with pytest.raises(CodeGuardianError):
@@ -506,14 +527,18 @@ class TestLangSmithAdapter:
         assert response.text == "ok"
         assert fake.calls == 1
 
-    def test_explicit_disable_overrides_key(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_explicit_disable_overrides_key(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setenv("LANGSMITH_API_KEY", "test-key")
         fake = FakeProvider()
         trace = TraceContext.new_root("run-1")
         adapter = LangSmithAdapter(fake, trace, enabled=False)
         assert adapter.state == "disabled"
 
-    def test_enabled_path_when_package_available(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_enabled_path_when_package_available(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setenv("LANGSMITH_API_KEY", "test-key")
         fake = FakeProvider()
         trace = TraceContext.new_root("run-1")
@@ -538,7 +563,9 @@ class FakeProvider:
     def __init__(self) -> None:
         self.calls = 0
 
-    async def complete(self, prompt: str, model: str, options: ModelOptions) -> ModelResponse:
+    async def complete(
+        self, prompt: str, model: str, options: ModelOptions
+    ) -> ModelResponse:
         self.calls += 1
         return ModelResponse(
             text="ok",

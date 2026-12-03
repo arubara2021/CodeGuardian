@@ -22,7 +22,6 @@ from __future__ import annotations
 import struct
 
 import pytest
-
 from codeguardian.core.bridges import pyo3_bridge
 
 pytestmark = pytest.mark.skipif(
@@ -337,7 +336,9 @@ def test_header_edge_count_matches_payload_edge_count():
 def test_payload_checksum_matches_fnv1a_64():
     data = _native().build_graph(_python_sources())
     header = _header(data)
-    payload = data[header["payload_offset"] : header["payload_offset"] + header["payload_length"]]
+    payload = data[
+        header["payload_offset"] : header["payload_offset"] + header["payload_length"]
+    ]
     assert header["checksum"] == _fnv1a_64(payload)
 
 
@@ -405,7 +406,9 @@ def test_unicode_identifiers_round_trip():
     sources = [("uni.py", "python", "def café():\n    return 1\n")]
     data = _native().build_graph(sources)
     graph = _parse_graph(data)
-    names = [graph["strings"][n["name"]] for n in graph["nodes"] if n["name"] != 0xFFFFFFFF]
+    names = [
+        graph["strings"][n["name"]] for n in graph["nodes"] if n["name"] != 0xFFFFFFFF
+    ]
     assert "café" in names
 
 
@@ -464,7 +467,10 @@ def test_deeply_nested_expression_exceeds_limit_raises():
 
 
 def test_many_files_graph_builds():
-    sources = [(f"file_{i}.py", "python", f"def f_{i}():\n    return {i}\n") for i in range(100)]
+    sources = [
+        (f"file_{i}.py", "python", f"def f_{i}():\n    return {i}\n")
+        for i in range(100)
+    ]
     data = _native().build_graph(sources)
     graph = _parse_graph(data)
     assert len(graph["files"]) == 100

@@ -14,7 +14,6 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError
 from codeguardian.core.orchestrator.audit_anchor import (
     FileAnchor,

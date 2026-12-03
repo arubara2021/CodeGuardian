@@ -36,7 +36,7 @@ __all__ = ["DEFAULT_TOKEN_COUNTER", "hydrate"]
 logger = logging.getLogger(__name__)
 
 
-def DEFAULT_TOKEN_COUNTER(text: str) -> int:  # noqa: N802
+def DEFAULT_TOKEN_COUNTER(text: str) -> int:
     """Return a rough token count for the given text.
 
     The approximation counts one token per four characters, rounded up,

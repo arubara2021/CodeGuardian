@@ -117,7 +117,9 @@ def run_cleanup(
             fails.
     """
     reference = now if now is not None else datetime.now(UTC)
-    artifacts_cutoff = (reference - timedelta(days=artifacts_retention_days)).isoformat()
+    artifacts_cutoff = (
+        reference - timedelta(days=artifacts_retention_days)
+    ).isoformat()
     graph_cutoff = (reference - timedelta(days=graph_retention_days)).isoformat()
 
     runs_swept = 0

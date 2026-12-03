@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.plugins import (
     BundledSource,
@@ -153,7 +152,8 @@ def test_interface_version_newer_minor_is_accepted_with_warning(
     names = [p.name for p in registry.list_plugins()]
     assert "stub-tool-v11" in names
     assert any(
-        "newer_minor" in rec.message or "targets interface" in rec.message for rec in caplog.records
+        "newer_minor" in rec.message or "targets interface" in rec.message
+        for rec in caplog.records
     )
 
 
@@ -253,7 +253,9 @@ def test_get_registered_returns_by_type() -> None:
         registry.get_registered("python", "tool")
 
 
-def test_grammar_load_failure_for_missing_path(caplog: pytest.LogCaptureFixture) -> None:
+def test_grammar_load_failure_for_missing_path(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     class _KernelExtensibleStub(_StubTool):
         __manifest__ = dict(_StubTool.__manifest__)
         __manifest__["name"] = "ext-stub"

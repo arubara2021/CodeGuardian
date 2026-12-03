@@ -1,4 +1,4 @@
-"""Classification and retry policy for every CodeGuardian error code.
+"""Classification, retry policy, and user remediation for every CodeGuardian error code.
 
 The taxonomy is the vocabulary every component uses to describe failure.
 Instead of each subsystem inventing its own strings, raise sites pick a
@@ -6,12 +6,14 @@ member of ``ErrorCode``, and the orchestrator, the CLI, and the MCP server
 consult the same classification to decide whether to retry, escalate, or
 map to an exit code.
 
-Two invariants are enforced by the test suite:
+Three invariants are enforced by the test suite:
 
 1. Every member of ``ErrorCode`` appears exactly once in ``CATEGORY_MAP``,
    and every value in that map is a member of ``ErrorCategory``.
 2. Every member of ``ErrorCategory`` appears exactly once in
    ``RETRY_POLICY``, and every value is a ``RetryPolicy``.
+3. Every member of ``ErrorCode`` appears in ``DEFAULT_REMEDIATION`` with
+   a non-empty user remediation guidance string.
 
 ``codes.py`` and the ``ErrorCode`` enum below are also kept in exact
 bijection: every module-level uppercase constant in ``codes.py`` is an
@@ -37,7 +39,9 @@ __all__ = [
     "RetryPolicy",
     "UnknownCodeError",
     "category_of",
+    "is_recoverable",
     "retry_policy_of",
+    "suggested_action_of",
 ]
 
 
@@ -265,16 +269,24 @@ CATEGORY_MAP: Mapping[ErrorCode, ErrorCategory] = MappingProxyType(
 
 RETRY_POLICY: Mapping[ErrorCategory, RetryPolicy] = MappingProxyType(
     {
-        ErrorCategory.USER: RetryPolicy(retryable=False, max_retries=0, backoff=Backoff.NONE),
-        ErrorCategory.AUTH: RetryPolicy(retryable=False, max_retries=0, backoff=Backoff.NONE),
-        ErrorCategory.PLUGIN: RetryPolicy(retryable=False, max_retries=0, backoff=Backoff.NONE),
+        ErrorCategory.USER: RetryPolicy(
+            retryable=False, max_retries=0, backoff=Backoff.NONE
+        ),
+        ErrorCategory.AUTH: RetryPolicy(
+            retryable=False, max_retries=0, backoff=Backoff.NONE
+        ),
+        ErrorCategory.PLUGIN: RetryPolicy(
+            retryable=False, max_retries=0, backoff=Backoff.NONE
+        ),
         ErrorCategory.SYSTEM: RetryPolicy(
             retryable=True, max_retries=3, backoff=Backoff.EXPONENTIAL
         ),
         ErrorCategory.MODEL: RetryPolicy(
             retryable=True, max_retries=3, backoff=Backoff.EXPONENTIAL
         ),
-        ErrorCategory.SANDBOX: RetryPolicy(retryable=True, max_retries=1, backoff=Backoff.FIXED),
+        ErrorCategory.SANDBOX: RetryPolicy(
+            retryable=True, max_retries=1, backoff=Backoff.FIXED
+        ),
         ErrorCategory.NETWORK: RetryPolicy(
             retryable=True, max_retries=5, backoff=Backoff.EXPONENTIAL
         ),
@@ -301,7 +313,191 @@ RETRY_POLICY_OVERRIDES: Mapping[ErrorCode, RetryPolicy] = MappingProxyType(
         # retrying a hung plugin burns another full timeout and disables
         # the plugin anyway, so a retry never succeeds and only costs
         # wall-clock time.
-        ErrorCode.PLUGIN_TIMEOUT: RetryPolicy(retryable=False, max_retries=0, backoff=Backoff.NONE),
+        ErrorCode.PLUGIN_TIMEOUT: RetryPolicy(
+            retryable=False, max_retries=0, backoff=Backoff.NONE
+        ),
+    }
+)
+
+
+DEFAULT_REMEDIATION: Mapping[ErrorCode, str] = MappingProxyType(
+    {
+        ErrorCode.REPO_CLONE_FAILED: (
+            "Verify the repository URL and network connectivity, then retry the run."
+        ),
+        ErrorCode.REPO_AUTH_FAILED: (
+            "Check your Git credentials or personal access token and ensure read access to the repository."
+        ),
+        ErrorCode.REPO_NOT_FOUND: (
+            "Confirm the repository URL or local directory path exists and is spelled correctly."
+        ),
+        ErrorCode.PATTERN_INVALID: (
+            "Fix the query or AST pattern syntax and re-run the command."
+        ),
+        ErrorCode.DIFF_COMPUTE_FAILED: (
+            "Verify the working tree is clean and valid UTF-8, then retry diff generation."
+        ),
+        ErrorCode.METADATA_UNAVAILABLE: (
+            "Ensure the target repository has valid Git history and metadata, then retry."
+        ),
+        ErrorCode.FILE_NOT_FOUND: (
+            "Verify the target file path exists inside the repository root and retry."
+        ),
+        ErrorCode.FILE_TOO_LARGE: (
+            "Narrow the target scope or exclude oversized files before re-running."
+        ),
+        ErrorCode.FILE_BINARY: (
+            "Target a UTF-8 text source file instead of a binary asset."
+        ),
+        ErrorCode.FILE_PERMISSION_DENIED: (
+            "Check file and directory permissions so CodeGuardian can read or write the path."
+        ),
+        ErrorCode.APPLY_CONFLICT: (
+            "Rebase or refresh the working tree against the target branch and retry applying the patch."
+        ),
+        ErrorCode.APPLY_AUTH_FAILED: (
+            "Verify write permissions and repository authentication credentials before applying changes."
+        ),
+        ErrorCode.APPLY_PARTIAL: (
+            "Inspect the working tree and use the recorded rollback reference to restore or retry apply."
+        ),
+        ErrorCode.ROLLBACK_FAILED: (
+            "Inspect git status and manually restore from the backup branch or rollback reference."
+        ),
+        ErrorCode.ROLLBACK_REF_NOT_FOUND: (
+            "Provide a valid rollback reference or commit hash from an earlier run."
+        ),
+        ErrorCode.MODEL_UNAVAILABLE: (
+            "Check model provider status and network connectivity, or switch to a fallback model."
+        ),
+        ErrorCode.MODEL_RATE_LIMITED: (
+            "Wait for the provider rate-limit window to reset or lower request concurrency."
+        ),
+        ErrorCode.MODEL_CONTEXT_EXCEEDED: (
+            "Narrow the target file or symbol scope so the context pack fits within the model context window."
+        ),
+        ErrorCode.MODEL_AUTH_FAILED: (
+            "Verify the provider API key in your environment or keychain (`codeguardian config`)."
+        ),
+        ErrorCode.MODEL_UNKNOWN: (
+            "Select a supported model ID configured in your CodeGuardian model registry."
+        ),
+        ErrorCode.PROVIDER_UNAVAILABLE: (
+            "Check the configured model gateway endpoint and credentials, or select another provider."
+        ),
+        ErrorCode.SANDBOX_CREATE_FAILED: (
+            "Verify the configured sandbox runtime (Docker, Bubblewrap, Firecracker, or Seatbelt) is installed and running."
+        ),
+        ErrorCode.SANDBOX_IMAGE_UNAVAILABLE: (
+            "Pull or build the required sandbox container image and retry verification."
+        ),
+        ErrorCode.SANDBOX_QUOTA_EXCEEDED: (
+            "Increase sandbox CPU, memory, or disk quotas in configuration, or reduce test workload."
+        ),
+        ErrorCode.SANDBOX_TIMEOUT: (
+            "Increase the sandbox execution timeout or optimize slow tests before retrying."
+        ),
+        ErrorCode.SANDBOX_OOM: (
+            "Increase the sandbox memory limit in configuration or run a smaller test subset."
+        ),
+        ErrorCode.SANDBOX_EXEC_FAILED: (
+            "Inspect the sandbox command output and fix failing build or test prerequisites."
+        ),
+        ErrorCode.SANDBOX_NOT_FOUND: (
+            "Retry the run so the orchestrator provisions a fresh sandbox instance."
+        ),
+        ErrorCode.MCP_SERVER_UNAVAILABLE: (
+            "Verify the external MCP server process or endpoint is running and reachable."
+        ),
+        ErrorCode.MCP_PROTOCOL_ERROR: (
+            "Ensure the MCP server speaks a compatible protocol version and restart the server."
+        ),
+        ErrorCode.MCP_TOOL_NOT_FOUND: (
+            "Check the MCP server's registered tools and update the tool name in your configuration."
+        ),
+        ErrorCode.MCP_TOOL_TIMEOUT: (
+            "Increase the MCP tool timeout or check the external server for blocking operations."
+        ),
+        ErrorCode.MCP_TOOL_ERROR: (
+            "Inspect the MCP server logs for tool execution errors and retry."
+        ),
+        ErrorCode.PLUGIN_LOAD_FAILED: (
+            "Verify the plugin package installation and dependencies, or disable the broken plugin."
+        ),
+        ErrorCode.PLUGIN_MANIFEST_INVALID: (
+            "Fix the plugin manifest fields to conform to `schemas/plugin-manifest.json`."
+        ),
+        ErrorCode.PLUGIN_PERMISSION_DENIED: (
+            "Grant the required capabilities in plugin permissions or remove the restricted action."
+        ),
+        ErrorCode.PLUGIN_DISABLED: (
+            "Re-enable the plugin in configuration if needed, or remove references to it."
+        ),
+        ErrorCode.PLUGIN_TIMEOUT: (
+            "Increase the plugin timeout limit or optimize the plugin hook before re-enabling it."
+        ),
+        ErrorCode.GRAMMAR_LIBRARY_NOT_FOUND: (
+            "Verify the compiled tree-sitter shared library path shipped by the language plugin."
+        ),
+        ErrorCode.GRAMMAR_SYMBOL_NOT_FOUND: (
+            "Ensure the tree-sitter shared library exports the expected `tree_sitter_<lang>` symbol."
+        ),
+        ErrorCode.GRAMMAR_ABI_INCOMPATIBLE: (
+            "Recompile the tree-sitter grammar against a supported ABI version for the kernel."
+        ),
+        ErrorCode.GRAMMAR_ALREADY_LOADED: (
+            "Remove duplicate grammar registration or use a distinct language identifier."
+        ),
+        ErrorCode.NET_TIMEOUT: (
+            "Check network latency and increase request timeouts if the remote endpoint is slow."
+        ),
+        ErrorCode.NET_UNREACHABLE: (
+            "Verify internet or VPN connectivity and confirm the remote host is reachable."
+        ),
+        ErrorCode.NET_DNS_FAILED: (
+            "Check DNS resolution and verify the hostname in your repository or provider URL."
+        ),
+        ErrorCode.CONFIG_INVALID: (
+            "Correct the invalid configuration keys or values and validate with `codeguardian config`."
+        ),
+        ErrorCode.CONFIG_PARSE_ERROR: (
+            "Fix the TOML/JSON syntax error in your configuration file and retry."
+        ),
+        ErrorCode.SECRET_KEYCHAIN_ERROR: (
+            "Unlock or start the OS keyring service, or supply credentials via environment variables."
+        ),
+        ErrorCode.STORAGE_MIGRATION_FAILED: (
+            "Ensure no other process holds an exclusive SQLite lock and re-run database migrations."
+        ),
+        ErrorCode.STORAGE_SCHEMA_INVALID: (
+            "Inspect the malformed artifact against its JSON schema and regenerate the run output."
+        ),
+        ErrorCode.STORAGE_GRAPH_CORRUPTED: (
+            "Delete the corrupted `.cpg` file and re-run `codeguardian recon` to rebuild the graph."
+        ),
+        ErrorCode.SYS_INTERNAL: (
+            "Retry the operation; if the failure persists, inspect the audit log and file a bug report."
+        ),
+        ErrorCode.SYS_NOT_IMPLEMENTED: (
+            "Use a supported mode or backend for this version of CodeGuardian."
+        ),
+        ErrorCode.SYS_INVARIANT_VIOLATED: (
+            "Check the run state and input arguments; if triggered internally, report the traceback."
+        ),
+    }
+)
+
+
+# Non-retryable user/auth errors that can still be resolved by user action
+# (such as providing credentials, fixing config, or narrowing scope) and
+# resuming/retrying the run, as opposed to fatal internal/invariant bugs.
+_NON_RECOVERABLE_CODES: frozenset[ErrorCode] = frozenset(
+    {
+        ErrorCode.SYS_INTERNAL,
+        ErrorCode.SYS_NOT_IMPLEMENTED,
+        ErrorCode.SYS_INVARIANT_VIOLATED,
+        ErrorCode.STORAGE_GRAPH_CORRUPTED,
+        ErrorCode.STORAGE_SCHEMA_INVALID,
     }
 )
 
@@ -348,13 +544,41 @@ def retry_policy_of(code: ErrorCode | str) -> RetryPolicy:
     return RETRY_POLICY[category_of(resolved)]
 
 
+def suggested_action_of(code: ErrorCode | str) -> str:
+    """Return the default user remediation guidance for ``code``."""
+    resolved = _resolve_code(code)
+    action = DEFAULT_REMEDIATION.get(resolved)
+    if action is None:
+        raise UnknownCodeError(resolved.value)
+    return action
+
+
+def is_recoverable(code: ErrorCode | str) -> bool:
+    """Return True when a run failing with ``code`` can recover via retry or user remediation."""
+    resolved = _resolve_code(code)
+    if resolved in _NON_RECOVERABLE_CODES:
+        return False
+    policy = retry_policy_of(resolved)
+    if policy.retryable:
+        return True
+    return category_of(resolved) in (
+        ErrorCategory.USER,
+        ErrorCategory.AUTH,
+        ErrorCategory.PLUGIN,
+        ErrorCategory.MODEL,
+        ErrorCategory.SANDBOX,
+        ErrorCategory.NETWORK,
+    )
+
+
 class CodeGuardianError(Exception):
     """Base typed exception raised by every CodeGuardian component.
 
     Every raise site in the codebase uses this class or a subclass. The
     orchestrator, the CLI, and the MCP server inspect the ``code``,
-    ``category``, and ``retry_policy`` attributes to decide whether to
-    retry, to escalate to the user, or to map to an exit code.
+    ``category``, ``retry_policy``, ``suggested_action``, and
+    ``recoverable`` attributes to decide whether to retry, to escalate
+    to the user, or to map to an exit code.
 
     The ``details`` argument is copied at construction time so that a
     caller mutating its own dictionary after raising does not change the
@@ -369,6 +593,9 @@ class CodeGuardianError(Exception):
         message: str,
         details: dict[str, Any] | None = None,
         evidence: str | None = None,
+        *,
+        suggested_action: str | None = None,
+        recoverable: bool | None = None,
     ) -> None:
         super().__init__(message)
         self.code = code
@@ -377,6 +604,26 @@ class CodeGuardianError(Exception):
         self.evidence = evidence
         self.category = category_of(code)
         self.retry_policy = retry_policy_of(code)
+        self.suggested_action = (
+            suggested_action.strip()
+            if suggested_action is not None and suggested_action.strip()
+            else suggested_action_of(code)
+        )
+        self.recoverable = (
+            is_recoverable(code) if recoverable is None else bool(recoverable)
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize this error into a JSON-compatible envelope."""
+        return {
+            "code": self.code.value,
+            "category": self.category.value,
+            "message": self.message,
+            "details": dict(self.details),
+            "evidence": self.evidence,
+            "suggested_action": self.suggested_action,
+            "recoverable": self.recoverable,
+        }
 
     def __str__(self) -> str:
         base = f"[{self.code.value}] {self.message}"

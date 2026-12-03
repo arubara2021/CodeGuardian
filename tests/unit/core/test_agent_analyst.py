@@ -31,7 +31,9 @@ class FakeProvider:
         self._responses = list(responses)
         self.calls: list[tuple[str, str, ModelOptions]] = []
 
-    async def complete(self, prompt: str, model: str, options: ModelOptions) -> ModelResponse:
+    async def complete(
+        self, prompt: str, model: str, options: ModelOptions
+    ) -> ModelResponse:
         self.calls.append((prompt, model, options))
         if not self._responses:
             raise RuntimeError("fake provider out of responses")
@@ -136,11 +138,15 @@ class TestProgressiveDisclosure:
 
         def spy(reg, name, *, mode, budget, allowed_tools):
             calls.append(name)
-            return real(reg, name, mode=mode, budget=budget, allowed_tools=allowed_tools)
+            return real(
+                reg, name, mode=mode, budget=budget, allowed_tools=allowed_tools
+            )
 
         monkeypatch.setattr(analyst_module, "fresh_barrier", spy)
         provider = FakeProvider(
-            ['{"files": [{"path": "a.py", "reason": "target"}], "reason": "only target"}']
+            [
+                '{"files": [{"path": "a.py", "reason": "target"}], "reason": "only target"}'
+            ]
         )
         agent = AnalystAgent()
         await agent.run(
@@ -166,11 +172,15 @@ class TestProgressiveDisclosure:
 
         def spy(reg, name, *, mode, budget, allowed_tools):
             calls.append(name)
-            return real(reg, name, mode=mode, budget=budget, allowed_tools=allowed_tools)
+            return real(
+                reg, name, mode=mode, budget=budget, allowed_tools=allowed_tools
+            )
 
         monkeypatch.setattr(analyst_module, "fresh_barrier", spy)
         provider = FakeProvider(
-            ['{"files": [{"path": "a.py", "reason": "target"}], "reason": "only target"}']
+            [
+                '{"files": [{"path": "a.py", "reason": "target"}], "reason": "only target"}'
+            ]
         )
         agent = AnalystAgent()
         await agent.run(
@@ -191,7 +201,9 @@ class TestRefactorSpec:
         registry: PluginRegistry,
     ) -> None:
         provider = FakeProvider(
-            ['{"files": [{"path": "a.py", "reason": "target"}], "reason": "only target"}']
+            [
+                '{"files": [{"path": "a.py", "reason": "target"}], "reason": "only target"}'
+            ]
         )
         agent = AnalystAgent()
         result = await agent.run(
@@ -245,11 +257,15 @@ class TestContextPack:
     ) -> None:
         import jsonschema
 
-        schema_path = Path(__file__).resolve().parents[3] / "schemas" / "context-pack.json"
+        schema_path = (
+            Path(__file__).resolve().parents[3] / "schemas" / "context-pack.json"
+        )
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
 
         provider = FakeProvider(
-            ['{"files": [{"path": "a.py", "reason": "target"}], "reason": "only target"}']
+            [
+                '{"files": [{"path": "a.py", "reason": "target"}], "reason": "only target"}'
+            ]
         )
         agent = AnalystAgent()
         result = await agent.run(
@@ -296,7 +312,9 @@ class TestRefusal:
         workspace: tuple[Path, bytes],
         registry: PluginRegistry,
     ) -> None:
-        provider = FakeProvider(['{"files": [], "reason": "refused: cannot identify target"}'])
+        provider = FakeProvider(
+            ['{"files": [], "reason": "refused: cannot identify target"}']
+        )
         agent = AnalystAgent()
         result = await agent.run(
             _make_input(
@@ -381,7 +399,9 @@ class TestChangeKindDetection:
         kinds = [c.kind for c in result.spec.changes]
         assert "extract_function" in kinds
 
-    async def test_add_docstring_produces_add_docstring(self, workspace, registry) -> None:
+    async def test_add_docstring_produces_add_docstring(
+        self, workspace, registry
+    ) -> None:
         provider = FakeProvider(
             ['{"files": [{"path": "a.py", "reason": "target"}], "reason": "ok"}']
         )
@@ -451,7 +471,9 @@ class TestChangeKindDetection:
 
 
 class TestChangeMetadata:
-    async def test_change_carries_acceptance_criteria(self, workspace, registry) -> None:
+    async def test_change_carries_acceptance_criteria(
+        self, workspace, registry
+    ) -> None:
         provider = FakeProvider(
             ['{"files": [{"path": "a.py", "reason": "target"}], "reason": "ok"}']
         )
@@ -498,7 +520,9 @@ class TestChangeMetadata:
 
 
 class TestClarification:
-    async def test_ambiguous_directive_produces_needs_input(self, workspace, registry) -> None:
+    async def test_ambiguous_directive_produces_needs_input(
+        self, workspace, registry
+    ) -> None:
         provider = FakeProvider([])
         result = await AnalystAgent().run(
             _make_input(
@@ -513,7 +537,9 @@ class TestClarification:
         assert result.is_refusal is False
         assert result.is_usable is False
 
-    async def test_clarification_has_question_and_options(self, workspace, registry) -> None:
+    async def test_clarification_has_question_and_options(
+        self, workspace, registry
+    ) -> None:
         provider = FakeProvider([])
         result = await AnalystAgent().run(
             _make_input(
@@ -529,7 +555,9 @@ class TestClarification:
         assert len(result.clarification.options) > 0
         assert result.clarification.default is not None
 
-    async def test_needs_input_has_no_context_pack_artifact(self, workspace, registry) -> None:
+    async def test_needs_input_has_no_context_pack_artifact(
+        self, workspace, registry
+    ) -> None:
         provider = FakeProvider([])
         result = await AnalystAgent().run(
             _make_input(
@@ -542,7 +570,9 @@ class TestClarification:
         assert result.context_pack_artifact is None
         assert result.context_pack.files == ()
 
-    async def test_single_word_unmatched_directive_needs_input(self, workspace, registry) -> None:
+    async def test_single_word_unmatched_directive_needs_input(
+        self, workspace, registry
+    ) -> None:
         provider = FakeProvider([])
         result = await AnalystAgent().run(
             _make_input(
@@ -555,7 +585,9 @@ class TestClarification:
         assert result.status == "needs_input"
         assert result.clarification is not None
 
-    async def test_known_kind_single_word_still_plans(self, workspace, registry) -> None:
+    async def test_known_kind_single_word_still_plans(
+        self, workspace, registry
+    ) -> None:
         provider = FakeProvider(
             ['{"files": [{"path": "a.py", "reason": "target"}], "reason": "ok"}']
         )
@@ -619,9 +651,13 @@ class TestFunctionBodyFailure:
         assert any(
             "function-body" in warning and "missing_function" in warning
             for warning in result.warnings
-        ), f"expected warning naming function-body and missing_function, got: {result.warnings}"
+        ), (
+            f"expected warning naming function-body and missing_function, got: {result.warnings}"
+        )
 
-    async def test_body_parse_failure_produces_warning(self, workspace, registry) -> None:
+    async def test_body_parse_failure_produces_warning(
+        self, workspace, registry
+    ) -> None:
         """Phase 11 §2.1: unparseable body produces a warning.
 
         The function-body tool is replaced with a stub that returns a

@@ -14,7 +14,6 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.agents.agent_eval import (
     load_golden as agent_load_golden,
 )
@@ -193,7 +192,11 @@ class TestEdgeCases:
 
     async def test_skill_curator_none_sentinel_passes(self) -> None:
         cases = agent_load_golden("skill_curator", prompts_root=PROMPTS_ROOT)
-        none_cases = [c for c in cases if c.expected.get("expected_skill_name_or_none") == "(none)"]
+        none_cases = [
+            c
+            for c in cases
+            if c.expected.get("expected_skill_name_or_none") == "(none)"
+        ]
         assert none_cases, "no (none) sentinel cases found"
 
         async def sentinel_fake(prompt: str) -> str:

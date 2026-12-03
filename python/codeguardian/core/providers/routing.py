@@ -99,7 +99,9 @@ _DEFAULT_TIER: Tier = "standard"
 
 ESCALATION_TRIGGERS: Mapping[str, frozenset[str]] = MappingProxyType(
     {
-        "writer": frozenset({"signature_drift", "pre_check_failed", "schema_violation"}),
+        "writer": frozenset(
+            {"signature_drift", "pre_check_failed", "schema_violation"}
+        ),
         "tester": frozenset({"parse_error", "no_assertions", "old_code_failure"}),
         "analyst": frozenset({"schema_violation", "context_contradicts"}),
         "correctness_verifier": frozenset({"pre_scan_conflict"}),

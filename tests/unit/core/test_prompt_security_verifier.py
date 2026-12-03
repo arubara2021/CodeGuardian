@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.prompts import (
     MissingVariableError,
     VerdictOutput,
@@ -41,15 +40,21 @@ def rendered() -> str:
 
 class TestRender:
     def test_renders_without_error(self) -> None:
-        result = render_prompt("security_verifier", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "security_verifier", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.role == "security_verifier"
 
     def test_mode_is_plan(self) -> None:
-        result = render_prompt("security_verifier", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "security_verifier", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.frontmatter.get("mode") == "plan"
 
     def test_role_in_frontmatter(self) -> None:
-        result = render_prompt("security_verifier", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "security_verifier", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.frontmatter.get("role") == "security_verifier"
 
     def test_variables_substituted(self, rendered: str) -> None:
@@ -116,7 +121,11 @@ class TestSchemaCompat:
                 "verdict": "fail",
                 "confidence": 0.88,
                 "findings": [
-                    {"severity": "critical", "message": "SQL injection", "location": "src/db.py:2"}
+                    {
+                        "severity": "critical",
+                        "message": "SQL injection",
+                        "location": "src/db.py:2",
+                    }
                 ],
             },
         )
@@ -148,10 +157,14 @@ class TestGoldenCases:
         async def refusing_model(prompt: str) -> str:
             return json.dumps({"verdict": "refused", "reason": "cannot assess"})
 
-        report = await run_golden(cases, refusing_model, "security_verifier", "1.0.0", PROMPTS_ROOT)
+        report = await run_golden(
+            cases, refusing_model, "security_verifier", "1.0.0", PROMPTS_ROOT
+        )
         assert report.total == 10
         # Only cases expecting refused can pass; expect <= count of refused.
-        assert report.passed <= sum(1 for case in cases if case.expected_verdict == "refused")
+        assert report.passed <= sum(
+            1 for case in cases if case.expected_verdict == "refused"
+        )
 
     async def test_run_golden_with_perfect_model_returns_valid_report(self) -> None:
         cases = load_golden("security_verifier", PROMPTS_ROOT)
@@ -159,7 +172,9 @@ class TestGoldenCases:
         async def model(prompt: str) -> str:
             return json.dumps({"verdict": "pass", "confidence": 0.9, "findings": []})
 
-        report = await run_golden(cases, model, "security_verifier", "1.0.0", PROMPTS_ROOT)
+        report = await run_golden(
+            cases, model, "security_verifier", "1.0.0", PROMPTS_ROOT
+        )
         assert report.total == 10
         assert isinstance(report.passed, int)
         assert report.passed + report.failed == report.total

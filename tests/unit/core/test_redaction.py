@@ -100,7 +100,9 @@ def test_redact_value_pattern_openai_key():
 
 
 def test_redact_value_pattern_bearer_token():
-    assert redact({"note": "Bearer abcdefghijklmnopqrstuvwxyz"}) == {"note": DEFAULT_MARKER}
+    assert redact({"note": "Bearer abcdefghijklmnopqrstuvwxyz"}) == {
+        "note": DEFAULT_MARKER
+    }
 
 
 def test_redact_value_pattern_connection_string():
@@ -109,7 +111,9 @@ def test_redact_value_pattern_connection_string():
 
 
 def test_redact_leaves_plain_url_unchanged():
-    assert redact({"homepage": "https://example.com/"}) == {"homepage": "https://example.com/"}
+    assert redact({"homepage": "https://example.com/"}) == {
+        "homepage": "https://example.com/"
+    }
 
 
 def test_redact_leaves_short_string_unchanged():

@@ -9,6 +9,7 @@ __pycache__/
 build/
 dist/
 wheels/
+wheelhouse/
 
 # Python virtual environments.
 .venv/
@@ -23,6 +24,7 @@ env/
 coverage.xml
 htmlcov/
 .hypothesis/
+.tox/
 
 # Type checking and linting caches.
 .mypy_cache/
@@ -33,11 +35,20 @@ dmypy.json
 # Rust build output.
 target/
 
-# CodeGuardian runtime state when the data directory is placed inside the repo.
+# Node / VS Code extension build output.
+node_modules/
+vscode/out/
+vscode/dist/
+*.vsix
+*.tsbuildinfo
+
+# CodeGuardian runtime state when placed inside the repo.
 .codeguardian/
 .codeguardian-cache/
+# Deep test and context scratch outputs
+sandtest/
 
-# Local environment and secrets. The .env.example file is tracked on purpose.
+# Local environment and secrets. .env.example is tracked on purpose.
 .env
 .env.*
 !.env.example
@@ -59,13 +70,3 @@ site/
 
 # Logs.
 *.log
-
-python/codeguardian/_native.so
-python/codeguardian/_native.dylib
-
-# Deep test and context scratch outputs
-sandtest/*.txt
-*_context.txt
-phase9_context.txt
-
-sandtest_output.txt

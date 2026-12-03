@@ -12,7 +12,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError
 from codeguardian.core.orchestrator.workspace_snapshot import (
     Snapshot,

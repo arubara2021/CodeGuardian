@@ -18,7 +18,6 @@ from collections.abc import Callable, Mapping
 
 import httpx
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.providers.anthropic_model import AnthropicProvider
 from codeguardian.core.providers.deepseek_model import DeepSeekProvider
@@ -48,8 +47,14 @@ def _anthropic_success(model: str) -> dict:
 
 def _anthropic_stream() -> bytes:
     frames = [
-        {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "hello "}},
-        {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "world"}},
+        {
+            "type": "content_block_delta",
+            "delta": {"type": "text_delta", "text": "hello "},
+        },
+        {
+            "type": "content_block_delta",
+            "delta": {"type": "text_delta", "text": "world"},
+        },
         {"type": "message_delta", "delta": {"stop_reason": "end_turn"}},
         {"type": "message_stop"},
     ]
@@ -94,7 +99,9 @@ def _deepseek_factory(transport):
 
 
 def _compat_factory(transport):
-    return OpenAICompatibleProvider("key", base_url="http://localhost:9999/v1", transport=transport)
+    return OpenAICompatibleProvider(
+        "key", base_url="http://localhost:9999/v1", transport=transport
+    )
 
 
 ADAPTERS = [
@@ -105,7 +112,9 @@ ADAPTERS = [
         _anthropic_stream,
         id="anthropic",
     ),
-    pytest.param("openai", _openai_factory, _openai_success, _openai_stream, id="openai"),
+    pytest.param(
+        "openai", _openai_factory, _openai_success, _openai_stream, id="openai"
+    ),
     pytest.param(
         "deepseek",
         _deepseek_factory,
@@ -144,7 +153,9 @@ async def test_complete_returns_response(name, factory, success_body, stream_byt
     del name, stream_bytes
     transport = httpx.MockTransport(_success_handler(success_body))
     adapter = factory(transport)
-    response = await adapter.complete("hello", "test-model", ModelOptions(max_tokens=100))
+    response = await adapter.complete(
+        "hello", "test-model", ModelOptions(max_tokens=100)
+    )
     assert isinstance(response, ModelResponse)
     assert "hello" in response.text
     assert response.tokens_in > 0
@@ -190,7 +201,9 @@ async def test_429_raises_rate_limited(name, factory, success_body, stream_bytes
 
 
 @pytest.mark.parametrize("name,factory,success_body,stream_bytes", ADAPTERS)
-async def test_404_raises_provider_unavailable(name, factory, success_body, stream_bytes):
+async def test_404_raises_provider_unavailable(
+    name, factory, success_body, stream_bytes
+):
     del name, success_body, stream_bytes
     transport = httpx.MockTransport(_error_handler(404, "model_not_found"))
     adapter = factory(transport)
@@ -224,7 +237,9 @@ class _CannedProvider:
     async def list_models(self) -> list[ModelInfo]:
         return list(self._models)
 
-    async def complete(self, prompt: str, model: str, options: ModelOptions) -> ModelResponse:
+    async def complete(
+        self, prompt: str, model: str, options: ModelOptions
+    ) -> ModelResponse:
         self.calls.append(model)
         if model in self._failures:
             raise self._failures[model]
@@ -270,14 +285,20 @@ class TestFallbackRouter:
         provider = _CannedProvider(_GROQ_MODELS)
         router = FallbackModelProvider(registry, providers={"groq": provider})
         await router.complete("test", "writer", ModelOptions())
-        verifier_response = await router.complete("test", "correctness_verifier", ModelOptions())
+        verifier_response = await router.complete(
+            "test", "correctness_verifier", ModelOptions()
+        )
         assert verifier_response.model_id == "qwen/qwen3.8-27b"
 
     async def test_fallback_on_auth_failure(self):
         registry = ModelRegistry.load()
         provider = _CannedProvider(
             _GROQ_MODELS,
-            failures={"openai/gpt-oss-120b": CodeGuardianError(ErrorCode.MODEL_AUTH_FAILED, "bad")},
+            failures={
+                "openai/gpt-oss-120b": CodeGuardianError(
+                    ErrorCode.MODEL_AUTH_FAILED, "bad"
+                )
+            },
         )
         router = FallbackModelProvider(registry, providers={"groq": provider})
         response = await router.complete("test", "analyst", ModelOptions())
@@ -297,7 +318,9 @@ class TestFallbackRouter:
         registry = ModelRegistry.load()
         provider = _CannedProvider(_GROQ_MODELS)
         router = FallbackModelProvider(registry, providers={"groq": provider})
-        response = await router.complete("test", "groq/openai/gpt-oss-20b", ModelOptions())
+        response = await router.complete(
+            "test", "groq/openai/gpt-oss-20b", ModelOptions()
+        )
         assert response.model_id == "openai/gpt-oss-20b"
 
     def test_count_tokens_returns_positive(self):

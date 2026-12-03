@@ -11,6 +11,7 @@ engine, and the redaction walker.
 from .redaction import DEFAULT_MARKER, redact
 from .retry import compute_delay, retry_async, retry_sync
 from .taxonomy import (
+    DEFAULT_REMEDIATION,
     Backoff,
     CodeGuardianError,
     ErrorCategory,
@@ -18,12 +19,15 @@ from .taxonomy import (
     RetryPolicy,
     UnknownCodeError,
     category_of,
+    is_recoverable,
     retry_policy_of,
+    suggested_action_of,
 )
 from .translation import translate, typed
 
 __all__ = [
     "DEFAULT_MARKER",
+    "DEFAULT_REMEDIATION",
     "Backoff",
     "CodeGuardianError",
     "ErrorCategory",
@@ -32,10 +36,12 @@ __all__ = [
     "UnknownCodeError",
     "category_of",
     "compute_delay",
+    "is_recoverable",
     "redact",
     "retry_async",
     "retry_policy_of",
     "retry_sync",
+    "suggested_action_of",
     "translate",
     "typed",
 ]

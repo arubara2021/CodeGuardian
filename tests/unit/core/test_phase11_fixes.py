@@ -16,7 +16,6 @@ from pathlib import Path
 
 import pytest
 import yaml
-
 from codeguardian.core.agents.agent_eval import (
     AgentEvalReport,
     CaseResult,
@@ -51,7 +50,9 @@ class TestAgentCallsMigrations:
             assert "003_agent_provenance" in result.applied
             assert "004_agent_provenance_v2" in result.applied
 
-            columns = {row["name"] for row in store.query("PRAGMA table_info(agent_calls)")}
+            columns = {
+                row["name"] for row in store.query("PRAGMA table_info(agent_calls)")
+            }
             assert len(columns) == 25
 
             migration_002_columns = {
@@ -91,7 +92,9 @@ class TestAgentCallsMigrations:
             }
             assert migration_004_columns <= columns
 
-            indexes = {row["name"] for row in store.query("PRAGMA index_list(agent_calls)")}
+            indexes = {
+                row["name"] for row in store.query("PRAGMA index_list(agent_calls)")
+            }
             assert "idx_agent_calls_run" in indexes
             assert "idx_agent_calls_role_prompt" in indexes
             assert "idx_agent_calls_role_model" in indexes

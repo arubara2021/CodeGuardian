@@ -15,7 +15,6 @@ import socket
 import tomllib
 
 import pytest
-
 from codeguardian.core.errors import (
     CodeGuardianError,
     ErrorCategory,

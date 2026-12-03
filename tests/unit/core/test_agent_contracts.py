@@ -22,7 +22,6 @@ import textwrap
 from types import ModuleType
 
 import pytest
-
 from codeguardian.core.agents import (
     AnalystAgent,
     BlastAgent,
@@ -79,14 +78,18 @@ class TestAgentAttributes:
     def test_phase_attribute(self, agent_class, module, expected_name) -> None:
         assert agent_class.phase == expected_name
 
-    def test_declares_all_required_attributes(self, agent_class, module, expected_name) -> None:
+    def test_declares_all_required_attributes(
+        self, agent_class, module, expected_name
+    ) -> None:
         for attr in _REQUIRED_ATTRIBUTES:
             assert hasattr(agent_class, attr), f"{expected_name} missing {attr}"
 
     def test_is_deterministic_is_bool(self, agent_class, module, expected_name) -> None:
         assert isinstance(agent_class.is_deterministic, bool)
 
-    def test_requires_tools_is_tuple_of_str(self, agent_class, module, expected_name) -> None:
+    def test_requires_tools_is_tuple_of_str(
+        self, agent_class, module, expected_name
+    ) -> None:
         tools = agent_class.requires_tools
         assert isinstance(tools, tuple), (expected_name, tools)
         for name in tools:
@@ -110,7 +113,10 @@ class TestAgentAttributes:
         self, agent_class, module, expected_name
     ) -> None:
         if agent_class.is_deterministic:
-            assert agent_class.requires_tools == (), (expected_name, agent_class.requires_tools)
+            assert agent_class.requires_tools == (), (
+                expected_name,
+                agent_class.requires_tools,
+            )
 
 
 @pytest.mark.parametrize("agent_class,module,expected_name", _ALL_AGENTS)
@@ -134,17 +140,25 @@ class TestToolsAreRegistered:
 
 @pytest.mark.parametrize("agent_class,module,expected_name", _ALL_AGENTS)
 class TestDeclarationMatchesBehavior:
-    def test_no_undeclared_plugin_calls(self, agent_class, module, expected_name) -> None:
+    def test_no_undeclared_plugin_calls(
+        self, agent_class, module, expected_name
+    ) -> None:
         declared = set(agent_class.requires_tools)
         called = _static_plugin_calls(module)
         extra = called - declared
-        assert not extra, f"{expected_name} calls plugins not in requires_tools: {sorted(extra)}"
+        assert not extra, (
+            f"{expected_name} calls plugins not in requires_tools: {sorted(extra)}"
+        )
 
-    def test_no_dead_tool_declarations(self, agent_class, module, expected_name) -> None:
+    def test_no_dead_tool_declarations(
+        self, agent_class, module, expected_name
+    ) -> None:
         declared = set(agent_class.requires_tools)
         called = _static_plugin_calls(module)
         missing = declared - called
-        assert not missing, f"{expected_name} declares tools it never calls: {sorted(missing)}"
+        assert not missing, (
+            f"{expected_name} declares tools it never calls: {sorted(missing)}"
+        )
 
 
 def _static_plugin_calls(module: ModuleType) -> set[str]:

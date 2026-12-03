@@ -7,7 +7,6 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.agents import _store_context
 from codeguardian.core.agents.skill_curator import (
     MIN_RUNS_FOR_PROPOSAL,
@@ -99,7 +98,9 @@ class FakeProvider:
         self._responses = list(responses)
         self.calls: list[tuple[str, str, ModelOptions]] = []
 
-    async def complete(self, prompt: str, model: str, options: ModelOptions) -> ModelResponse:
+    async def complete(
+        self, prompt: str, model: str, options: ModelOptions
+    ) -> ModelResponse:
         self.calls.append((prompt, model, options))
         if not self._responses:
             raise RuntimeError("fake provider out of responses")

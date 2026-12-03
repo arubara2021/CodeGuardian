@@ -198,7 +198,9 @@ def _security_evidence(
             blind_prediction="pass",
             notes=("no pre-existing security signals",),
         )
-    evidence_ids = tuple(f"security_signal:{i}" for i in range(len(original_security_signals)))
+    evidence_ids = tuple(
+        f"security_signal:{i}" for i in range(len(original_security_signals))
+    )
     notes = tuple(signal[:120] for signal in original_security_signals)
     prediction = compute_blind_prediction(
         original_security_signals=tuple(original_security_signals),
@@ -221,9 +223,12 @@ def _contract_evidence(
             blind_prediction="pass",
             notes=("no contract assertions provided",),
         )
-    evidence_ids = tuple(f"contract_assertion:{i}" for i in range(len(contract_assertions)))
+    evidence_ids = tuple(
+        f"contract_assertion:{i}" for i in range(len(contract_assertions))
+    )
     notes = tuple(
-        f"{a.caller}: {a.assumption[:100]} (severity={a.severity})" for a in contract_assertions
+        f"{a.caller}: {a.assumption[:100]} (severity={a.severity})"
+        for a in contract_assertions
     )
     severities = tuple(a.severity for a in contract_assertions)
     prediction = compute_blind_prediction(

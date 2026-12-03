@@ -12,7 +12,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.config.schema import validate as validate_config
 from codeguardian.core.skills.embeddings import EmbeddingProvider
 from codeguardian.core.skills.library import SkillLibrary
@@ -187,7 +186,9 @@ class TestSeededRetrieval:
         embedder: FakeEmbedder,
         config_all_off,
     ) -> None:
-        await library.add_skill(_skill_md("add-types", "add type hints to python functions"))
+        await library.add_skill(
+            _skill_md("add-types", "add type hints to python functions")
+        )
         pipeline = RetrievalPipeline(
             store=store,
             library=library,
@@ -205,7 +206,9 @@ class TestSeededRetrieval:
         embedder: FakeEmbedder,
         config_all_off,
     ) -> None:
-        await library.add_skill(_skill_md("add-types", "add type hints to python functions"))
+        await library.add_skill(
+            _skill_md("add-types", "add type hints to python functions")
+        )
         pipeline = RetrievalPipeline(
             store=store,
             library=library,
@@ -363,7 +366,9 @@ class TestProjectContextFilter:
         library: SkillLibrary,
         embedder: FakeEmbedder,
     ) -> None:
-        config = validate_config({"skills": {"recon_blast_filter_enabled": True}}).skills
+        config = validate_config(
+            {"skills": {"recon_blast_filter_enabled": True}}
+        ).skills
         py_lib = SkillLibrary(
             sqlite_store=store,
             root=library._root,
@@ -382,7 +387,9 @@ class TestProjectContextFilter:
             languages=("rust",),
             confidence={"languages": "observed"},
         )
-        bundle = await pipeline.retrieve("python type hints for functions", project_context=card)
+        bundle = await pipeline.retrieve(
+            "python type hints for functions", project_context=card
+        )
         names = [item.name for item in bundle.items]
         assert "py-skill" not in names
         assert "project_filter" in bundle.stages_run

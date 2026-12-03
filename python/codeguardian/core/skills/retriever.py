@@ -80,7 +80,9 @@ class SkillRetriever:
         # 2. Fetch candidates from both search methods
         # We fetch more than the limit so we have enough to merge.
         fetch_limit = limit * 3
-        semantic_results = self._store.search_semantic(query_embedding, limit=fetch_limit)
+        semantic_results = self._store.search_semantic(
+            query_embedding, limit=fetch_limit
+        )
         keyword_results = self._store.search_keyword(query, limit=fetch_limit)
 
         # 3. Merge using Reciprocal Rank Fusion (RRF)

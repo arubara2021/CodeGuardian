@@ -110,7 +110,9 @@ class SkillIndexer:
                 )
                 count += 1
             except Exception as exc:
-                logger.warning("Failed to insert embedding for %s: %s", item["name"], exc)
+                logger.warning(
+                    "Failed to insert embedding for %s: %s", item["name"], exc
+                )
 
         return count
 
@@ -175,7 +177,9 @@ class SkillIndexer:
         from .graph_store import drop_and_rebuild
 
         target_dir = (
-            Path(skills_dir) if skills_dir is not None else Path(self._store.root) / "skills"
+            Path(skills_dir)
+            if skills_dir is not None
+            else Path(self._store.root) / "skills"
         )
         try:
             return drop_and_rebuild(

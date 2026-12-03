@@ -129,11 +129,14 @@ def render_prompt(
 
     base_rendered = render(bundle.base_text, variables).rstrip()
     role_rendered = render(bundle.role_text, variables).lstrip()
-    rendered = base_rendered + "\n\n" + role_rendered if base_rendered else role_rendered
+    rendered = (
+        base_rendered + "\n\n" + role_rendered if base_rendered else role_rendered
+    )
 
     required = tuple(
         dict.fromkeys(
-            list(find_variables(bundle.base_text)) + list(find_variables(bundle.role_text))
+            list(find_variables(bundle.base_text))
+            + list(find_variables(bundle.role_text))
         )
     )
 

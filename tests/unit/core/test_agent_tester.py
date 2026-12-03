@@ -39,7 +39,9 @@ class FakeProvider:
         self._responses = list(responses)
         self.calls: list[tuple[str, str, ModelOptions]] = []
 
-    async def complete(self, prompt: str, model: str, options: ModelOptions) -> ModelResponse:
+    async def complete(
+        self, prompt: str, model: str, options: ModelOptions
+    ) -> ModelResponse:
         self.calls.append((prompt, model, options))
         if not self._responses:
             raise RuntimeError("fake provider out of responses")
@@ -321,7 +323,9 @@ class TestExecutableTester:
         assert len(provider.calls) == 2
         assert "AssertionError" in provider.calls[1][0]
 
-    async def test_sandbox_fail_both_attempts_returns_invalid(self, workspace, registry) -> None:
+    async def test_sandbox_fail_both_attempts_returns_invalid(
+        self, workspace, registry
+    ) -> None:
         provider = FakeProvider([_VALID_TEST, _VALID_TEST])
         executor = FakeExecutableSandbox()
         executor.queue_result(exit_code=1, stderr="AssertionError: first")
@@ -337,7 +341,9 @@ class TestExecutableTester:
         assert result.attempts == 2
         assert "AssertionError" in (result.failure_reason or "")
 
-    async def test_no_sandbox_keeps_existing_behavior(self, workspace, registry) -> None:
+    async def test_no_sandbox_keeps_existing_behavior(
+        self, workspace, registry
+    ) -> None:
         provider = FakeProvider([_VALID_TEST])
         root, cpg = workspace
         with cpg_available(cpg, root):
@@ -350,7 +356,9 @@ class TestExecutableTester:
 
 
 class TestTestQuality:
-    async def test_assertion_count_populated_without_extras(self, workspace, registry) -> None:
+    async def test_assertion_count_populated_without_extras(
+        self, workspace, registry
+    ) -> None:
         provider = FakeProvider([_VALID_TEST])
         root, cpg = workspace
         with cpg_available(cpg, root):

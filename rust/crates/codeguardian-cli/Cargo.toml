@@ -1,0 +1,35 @@
+[package]
+name = "codeguardian-cli"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.82"
+description = "Native Rust CLI and 60 FPS Spatial HUD for the CodeGuardian control plane."
+
+[lib]
+name = "codeguardian_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cg"
+path = "src/bin/cg.rs"
+
+[[bin]]
+name = "codeguardian"
+path = "src/bin/codeguardian.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+clap = { version = "4.5", features = ["derive", "env", "wrap_help"] }
+codeguardian-audit = { path = "../codeguardian-audit" }
+codeguardian-blast = { path = "../codeguardian-blast" }
+codeguardian-kernel = { path = "../codeguardian-kernel" }
+crossterm = { workspace = true, features = ["event-stream"] }
+futures-util = { workspace = true }
+ignore = "0.4"
+ratatui = { workspace = true, features = ["crossterm"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tokio = { workspace = true }
+tokio-tungstenite = { workspace = true }
+rusqlite = { version = "0.32", features = ["bundled"] }

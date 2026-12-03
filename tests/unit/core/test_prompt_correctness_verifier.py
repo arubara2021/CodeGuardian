@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError
 from codeguardian.core.prompts import (
     MissingVariableError,
@@ -104,7 +103,9 @@ class TestRefusesOnMissing:
     def test_missing_diff(self) -> None:
         bad = {k: v for k, v in SAMPLE_VARS.items() if k != "diff"}
         with pytest.raises(MissingVariableError):
-            render_prompt("correctness_verifier", "1.0.0", bad, prompts_root=PROMPTS_ROOT)
+            render_prompt(
+                "correctness_verifier", "1.0.0", bad, prompts_root=PROMPTS_ROOT
+            )
 
 
 class TestSchemaCompat:
@@ -161,7 +162,10 @@ class TestGoldenCases:
                         "verdict": "fail",
                         "confidence": 0.9,
                         "findings": [
-                            {"severity": "warning", "message": "behavior changed on None"}
+                            {
+                                "severity": "warning",
+                                "message": "behavior changed on None",
+                            }
                         ],
                     }
                 )
@@ -179,7 +183,9 @@ class TestGoldenCases:
         async def bad_model(prompt: str) -> str:
             return "not json"
 
-        report = await run_golden(cases, bad_model, "correctness_verifier", "1.0.0", PROMPTS_ROOT)
+        report = await run_golden(
+            cases, bad_model, "correctness_verifier", "1.0.0", PROMPTS_ROOT
+        )
         assert report.total == 2
         assert report.failed == 2
         assert all(result.error for result in report.results)

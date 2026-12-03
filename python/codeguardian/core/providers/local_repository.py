@@ -92,7 +92,8 @@ def _classify_clone_failure(stderr: str) -> ErrorCode:
         return ErrorCode.REPO_AUTH_FAILED
     if "could not read username" in text or "terminal prompts disabled" in text:
         return ErrorCode.REPO_AUTH_FAILED
-    if "repository not found" in text:
+    # FIX: Catch the exact error git throws for missing local paths/subdirectories
+    if "repository not found" in text or "does not exist" in text:
         return ErrorCode.REPO_NOT_FOUND
     if "does not appear to be a git repository" in text:
         return ErrorCode.REPO_NOT_FOUND
@@ -211,25 +212,46 @@ class LocalProvider:
     def clone(self, url: str, dest: Path) -> Path:
         """Clone ``url`` into ``dest`` and remember it as the active clone."""
         dest_resolved = dest.expanduser().resolve()
+
+        # FIX: If the destination already exists and contains files, check if it is
+        # already a valid git repository. This allows reusing an existing local repo
+        # (like your httpx folder) without failing with "destination is not empty".
         if dest_resolved.exists() and any(dest_resolved.iterdir()):
+            check = _run_git(["rev-parse", "--is-inside-work-tree"], cwd=dest_resolved)
+            if (
+                check.returncode == 0
+                and check.stdout.decode("utf-8", "replace").strip() == "true"
+            ):
+                self._path = dest_resolved
+                return dest_resolved
             raise CodeGuardianError(
                 ErrorCode.REPO_CLONE_FAILED,
                 f"destination {dest_resolved} is not empty",
                 details={"dest": str(dest_resolved)},
             )
+
         dest_resolved.parent.mkdir(parents=True, exist_ok=True)
 
         source, is_local = _normalize_source(url)
         if is_local:
-            source_path = Path(source)
+            source_path = Path(source).resolve()
             if not source_path.exists():
                 raise CodeGuardianError(
                     ErrorCode.REPO_NOT_FOUND,
                     f"repository path does not exist: {source}",
                     details={"url": url},
                 )
+
+            # FIX: If the source and destination are the exact same path, skip cloning.
+            if source_path == dest_resolved:
+                self._path = dest_resolved
+                return dest_resolved
+
             check = _run_git(["rev-parse", "--is-inside-work-tree"], cwd=source_path)
-            if check.returncode != 0 or check.stdout.decode("utf-8", "replace").strip() != "true":
+            if (
+                check.returncode != 0
+                or check.stdout.decode("utf-8", "replace").strip() != "true"
+            ):
                 raise CodeGuardianError(
                     ErrorCode.REPO_NOT_FOUND,
                     f"not a git working tree: {source}",
@@ -355,7 +377,9 @@ class LocalProvider:
 
         branch = _run_git(["rev-parse", "--abbrev-ref", "HEAD"], cwd=root)
         branch_name = (
-            branch.stdout.decode("utf-8", "replace").strip() if branch.returncode == 0 else ""
+            branch.stdout.decode("utf-8", "replace").strip()
+            if branch.returncode == 0
+            else ""
         )
         default_branch = None if branch_name in ("", "HEAD") else branch_name
 

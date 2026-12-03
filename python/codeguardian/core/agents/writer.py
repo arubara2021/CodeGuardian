@@ -238,7 +238,9 @@ class WriterAgent:
                 },
             )
 
-        is_retry = bool(input.previous_attempt or input.test_failure or input.previous_diff)
+        is_retry = bool(
+            input.previous_attempt or input.test_failure or input.previous_diff
+        )
         version = "1.1.0" if is_retry else "1.0.0"
 
         base_vars = {
@@ -342,7 +344,9 @@ class WriterAgent:
                 f"pre_check={pre_check_failures}"
             )
             if last_error is not None:
-                reason += f"; last error: {last_error.code.value}: {last_error.message[:200]}"
+                reason += (
+                    f"; last error: {last_error.code.value}: {last_error.message[:200]}"
+                )
             elif last_refusal_reason is not None:
                 reason += f"; refusal text: {last_refusal_reason[:300]}"
             return WriterResult(
@@ -372,7 +376,9 @@ class WriterAgent:
         )
 
 
-async def _call_tool(input: WriterInput, name: str, tool_input: dict[str, object]) -> str:
+async def _call_tool(
+    input: WriterInput, name: str, tool_input: dict[str, object]
+) -> str:
     with fresh_barrier(
         input.registry,
         name,
@@ -571,7 +577,9 @@ def _pre_check(
     )
 
 
-def _check_signature_drift(original_source: str, candidate_source: str) -> tuple[bool, str | None]:
+def _check_signature_drift(
+    original_source: str, candidate_source: str
+) -> tuple[bool, str | None]:
     """Return (is_clean, reason). is_clean=False means drift.
 
     A syntax error in either the original or the candidate is treated
@@ -641,7 +649,10 @@ def _check_directive_compliance(candidate_source: str, spec: RefactorSpec) -> fl
     satisfied = 0
     for change in specific:
         if change.kind == "parameter_annotation":
-            if any(a.arg == change.name and a.annotation is not None for a in func.args.args):
+            if any(
+                a.arg == change.name and a.annotation is not None
+                for a in func.args.args
+            ):
                 satisfied += 1
         elif change.kind == "return_annotation":
             if func.returns is not None:

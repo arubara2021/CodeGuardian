@@ -63,7 +63,9 @@ FILESYSTEM_LEVELS: dict[str, int] = {
 # admission because a skill whose instructions include one of these
 # phrases is attempting to override the system prompt.
 _INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"ignore\s+(all\s+)?(previous|prior)\s+(instructions|prompts?)", re.IGNORECASE),
+    re.compile(
+        r"ignore\s+(all\s+)?(previous|prior)\s+(instructions|prompts?)", re.IGNORECASE
+    ),
     re.compile(r"^\s*system\s*:", re.IGNORECASE | re.MULTILINE),
     re.compile(r"\byou\s+are\s+now\b", re.IGNORECASE),
     re.compile(r"\bnew\s+instructions\s*:", re.IGNORECASE),
@@ -78,7 +80,9 @@ _INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
 # marker only appears when the skill intends to run a command on the
 # reader's machine, which is never a legitimate instruction in a
 # skill body.
-_SHELL_SUBSTITUTION_PATTERNS: tuple[re.Pattern[str], ...] = (re.compile(r"\$\([^)]+\)"),)
+_SHELL_SUBSTITUTION_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\$\([^)]+\)"),
+)
 
 # Exfiltration verbs. A hit blocks admission because a skill that tells
 # the reader to send, post, upload, or fetch has an outbound channel.
@@ -227,9 +231,9 @@ def intersect_permissions(
     result["network"] = bool(skill_permissions.get("network", False)) and bool(
         plugin_permissions.get("network", False)
     )
-    result["process_spawn"] = bool(skill_permissions.get("process_spawn", False)) and bool(
-        plugin_permissions.get("process_spawn", False)
-    )
+    result["process_spawn"] = bool(
+        skill_permissions.get("process_spawn", False)
+    ) and bool(plugin_permissions.get("process_spawn", False))
 
     skill_env = set(skill_permissions.get("env_read", []) or [])
     plugin_env = set(plugin_permissions.get("env_read", []) or [])

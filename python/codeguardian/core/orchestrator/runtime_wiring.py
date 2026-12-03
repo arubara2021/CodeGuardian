@@ -5,40 +5,35 @@ deterministic gate, context engine, capability attenuation, consent,
 telemetry) each do one thing well. The runtime wiring layer is the
 place that knows which module is called when.
 
-``RuntimeWiring`` exposes five public methods.
+``RuntimeWiring`` exposes five primary lifecycle methods plus
+``attach_observability`` for Phase 13.5 live telemetry:
 
 ``before_phase`` compiles the run's context block for the slot,
 snapshots the workspace paths the slot may write, opens a trace span,
 and returns a ``PhaseRuntime``.
 
 ``around_agent`` binds the attenuated permission set, asserts the
-audit hook is active, checks the cancellation token, and awaits the
-agent under an optional wall-clock timeout. Deterministic agents are
-exempt from attenuation: they do not call an LLM and therefore cannot
-be prompt-injected, while their deterministic work requires trusted
+audit hook is active, checks the cancellation token, bridges live
+``EvidenceBus`` events, emits periodic heartbeat ticks during long
+executions, records sandbox execution boundaries, and awaits the agent
+under an optional wall-clock timeout. Deterministic agents are exempt
+from attenuation: they do not call an LLM and therefore cannot be
+prompt-injected, while their deterministic work requires trusted
 writes outside the clone (for example, the recon agent's CPG output
 directory, which lives as a sibling of the clone). The
 ``capability_tags`` on the agent spec carry the signal: agents tagged
 ``"deterministic"`` run unattenuated, all others run under the
 attenuated permission set.
 
-``after_phase`` restores the workspace when the phase failed, writes
-one cold-tier row to ``agent_calls``, records phase metrics, and
-closes the trace span.
+``after_phase`` flushes remaining ``EvidenceBus`` tool/verifier events
+into the ordered ``ActivityStream``, restores the workspace when the
+phase failed, writes one cold-tier row to ``agent_calls``, records
+phase metrics, and closes the trace span.
 
 ``before_apply`` requests apply consent and returns whether the apply
 is authorized.
 
 ``after_run`` writes the audit chain's head to the external anchor.
-
-The loop calls these five methods. It does not import the seven Phase
-13 modules directly. A module that is not called by this file is not
-called anywhere, which makes the "modules not wired" regression from
-Phase 13 impossible to reintroduce.
-
-The wiring is optional. The loop accepts ``wiring: RuntimeWiring | None``
-and skips the calls when the wiring is None, so existing tests and
-call sites continue to work unchanged.
 """
 
 from __future__ import annotations
@@ -47,6 +42,7 @@ import asyncio
 import contextlib
 import os
 import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -55,6 +51,16 @@ from typing import TYPE_CHECKING, Any
 
 from codeguardian.core.agents.telemetry import record_call
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
+from codeguardian.core.orchestrator.activity import (
+    ActivityEvent,
+    ActivityPhase,
+    ActivityStream,
+    HeartbeatPayload,
+    LlmCallPayload,
+    SandboxExecPayload,
+    ToolCallPayload,
+    VerifierPassPayload,
+)
 from codeguardian.core.orchestrator.audit_anchor import AuditAnchor
 from codeguardian.core.orchestrator.cancellation import (
     CancellationToken,
@@ -73,8 +79,10 @@ from codeguardian.core.orchestrator.context_engine import (
     CompiledContext,
     ContextEngine,
 )
-from codeguardian.core.orchestrator.evidence import events_to_decision_log
+from codeguardian.core.orchestrator.cost_ledger import CostLedger
+from codeguardian.core.orchestrator.evidence import HotEvent, events_to_decision_log
 from codeguardian.core.orchestrator.phase_graph import PhaseSlot
+from codeguardian.core.orchestrator.projection import ProjectionTracker
 from codeguardian.core.orchestrator.registry import AgentSpec
 from codeguardian.core.orchestrator.workspace_snapshot import (
     RestoreRefusal,
@@ -140,6 +148,8 @@ _DEFAULT_AGENT_PERMISSIONS = PluginPermissions(
     env_read=(),
 )
 
+_DEFAULT_HEARTBEAT_INTERVAL_S = 0.4
+
 
 def _audit_phase_for(slot_name: str) -> str:
     return _AUDIT_PHASE_MAP.get(slot_name, "output")
@@ -173,14 +183,7 @@ def _failure_category(execution: SlotExecution) -> str | None:
 
 
 def _outcome_for(execution: SlotExecution) -> str:
-    """Map a phase result to a schema-valid ``agent_calls.outcome`` value.
-
-    The ``agent_calls.outcome`` CHECK constraint accepts only
-    ``success``, ``refused``, ``schema_violation``, ``signature_drift``,
-    and ``timeout``. A phase that failed for any other reason is
-    recorded as ``refused``, the schema's closest generic failure
-    category.
-    """
+    """Map a phase result to a schema-valid ``agent_calls.outcome`` value."""
     if execution.ok:
         return "success"
     err = execution.error
@@ -196,27 +199,95 @@ def _outcome_for(execution: SlotExecution) -> str:
     return "refused"
 
 
+def _is_sandbox_slot(slot: PhaseSlot, agent_spec: AgentSpec) -> bool:
+    """Return True when the slot or agent represents sandbox verification/execution."""
+    slot_lower = slot.name.lower()
+    if "sandbox" in slot_lower or "test_suite" in slot_lower:
+        return True
+    tags = {str(tag).lower() for tag in getattr(agent_spec, "capability_tags", ())}
+    return "sandbox" in tags
+
+
+def _is_verifier_slot(slot_name: str, agent_name: str) -> bool:
+    """Return True when the slot or agent is an independent verifier."""
+    return slot_name.startswith("verifier_") or "verifier" in agent_name.lower()
+
+
+def _extract_event_fields(event: HotEvent) -> dict[str, Any]:
+    """Extract normalized attributes from a ``HotEvent`` instance."""
+    if isinstance(event, Mapping):
+        return dict(event)
+    raw = getattr(event, "__dict__", None)
+    if isinstance(raw, Mapping):
+        return dict(raw)
+    fields: dict[str, Any] = {}
+    for attr in (
+        "kind",
+        "event_type",
+        "role",
+        "agent",
+        "tool",
+        "tool_name",
+        "target",
+        "target_summary",
+        "path",
+        "file_path",
+        "symbol",
+        "step",
+        "step_index",
+        "total",
+        "total_steps",
+        "phase",
+        "status",
+        "outcome",
+        "verdict",
+        "verifier",
+        "attempt",
+        "reason",
+        "message",
+        "summary",
+        "command",
+        "command_summary",
+        "passed",
+        "passed_count",
+        "failed",
+        "failed_count",
+        "duration_ms",
+        "latency_ms",
+        "output",
+        "output_excerpt",
+        "provider",
+        "model",
+        "input_tokens",
+        "output_tokens",
+        "cached_tokens",
+        "cost_usd",
+        "error_code",
+        "fill_percent",
+    ):
+        if hasattr(event, attr):
+            fields[attr] = getattr(event, attr)
+    return fields
+
+
+def _coerce_activity_phase(
+    raw_phase: Any, default: ActivityPhase = "completed"
+) -> ActivityPhase:
+    text = str(raw_phase or "").lower()
+    if text in ("started", "start", "begin"):
+        return "started"
+    if text in ("progress", "running", "in_progress"):
+        return "progress"
+    if text in ("failed", "failure", "error", "refused"):
+        return "failed"
+    if text in ("completed", "complete", "done", "success", "passed"):
+        return "completed"
+    return default
+
+
 @dataclass(slots=True)
 class PhaseRuntime:
-    """Mutable per-phase state carried between the wiring methods.
-
-    Created by ``RuntimeWiring.before_phase``, consumed by
-    ``around_agent`` and ``after_phase``.
-
-    Attributes:
-        slot: The slot being executed.
-        compiled_context: The context block compiled for this phase,
-            or None when no context engine is configured.
-        snapshot: The workspace snapshot taken before the phase ran,
-            or None when the slot declares no workspace paths.
-        attenuation: The attenuation record bound during the agent
-            call, or None when the agent did not run or was exempt.
-        trace: The trace span opened for this phase, or None.
-        agent_timeout_s: The wall-clock ceiling for the agent call,
-            or None for no ceiling.
-        context_refused: True when the context budget asked the loop
-            to refuse further calls.
-    """
+    """Mutable per-phase state carried between the wiring methods."""
 
     slot: PhaseSlot
     compiled_context: CompiledContext | None = None
@@ -225,49 +296,21 @@ class PhaseRuntime:
     trace: TraceContext | None = None
     agent_timeout_s: float | None = None
     context_refused: bool = False
+    bus_start_offset: int = 0
+    tool_step_counter: int = 0
+    attempt_number: int = 1
 
 
 @dataclass(frozen=True, slots=True)
 class PhaseOutcome:
-    """What the wiring restored and what it declined to restore.
-
-    Attributes:
-        rolled_back: Relative paths restored to their pre-phase state.
-        rollback_refused: Paths the rollback refused to touch, with
-            the reason each was refused.
-    """
+    """What the wiring restored and what it declined to restore."""
 
     rolled_back: tuple[str, ...] = ()
     rollback_refused: tuple[RestoreRefusal, ...] = ()
 
 
 class RuntimeWiring:
-    """Wires the Phase 13 modules into a single runtime integration.
-
-    Construct once per run and pass to ``run_loop(wiring=...)``.
-
-    Args:
-        store: The SQLite store for cold-tier writes and consent
-            records.
-        run_id: The run identifier used in every cold-tier row and
-            audit entry.
-        audit_writer: The audit writer, supplied to
-            ``attenuated_dispatch`` and ``request_apply_consent``.
-        anchor: The external audit anchor.
-        context_engine: The run's context engine.
-        metrics: The metric collector. Defaults to
-            ``NoopMetricsCollector``.
-        trace: The root trace context.
-        cancellation_token: The run's cancellation token.
-        default_agent_timeout_s: The fallback timeout applied when a
-            slot declares none.
-        default_agent_permissions: The permission set bound for an
-            attenuated dispatch when the slot declares none.
-        apply_approver: A callable that presents an apply request and
-            returns True to approve.
-        consent_origin: The requested consent origin. A block-band
-            target forces this to human at the consent call site.
-    """
+    """Wires the Phase 13 and Phase 13.5 modules into a single runtime integration."""
 
     def __init__(
         self,
@@ -286,6 +329,10 @@ class RuntimeWiring:
         consent_origin: ConsentOrigin | None = None,
         repo_root: Path | None = None,
         config_home: Path | None = None,
+        cost_ledger: CostLedger | None = None,
+        activity_stream: ActivityStream | None = None,
+        projection_tracker: ProjectionTracker | None = None,
+        heartbeat_interval_s: float = _DEFAULT_HEARTBEAT_INTERVAL_S,
     ) -> None:
         self._store = store
         self._run_id = run_id
@@ -305,6 +352,41 @@ class RuntimeWiring:
         self._consent_origin = consent_origin
         self._repo_root = Path(repo_root) if repo_root is not None else None
         self._config_home = Path(config_home) if config_home is not None else None
+        self._cost_ledger = cost_ledger
+        self._activity_stream = activity_stream
+        self._projection_tracker = projection_tracker
+        self._heartbeat_interval_s = max(0.0, float(heartbeat_interval_s))
+        self._slot_attempts: dict[str, int] = {}
+
+    @property
+    def cost_ledger(self) -> CostLedger | None:
+        """The attached live ``CostLedger``, or ``None``."""
+        return self._cost_ledger
+
+    @property
+    def activity_stream(self) -> ActivityStream | None:
+        """The attached ordered ``ActivityStream``, or ``None``."""
+        return self._activity_stream
+
+    @property
+    def projection_tracker(self) -> ProjectionTracker | None:
+        """The attached ``ProjectionTracker``, or ``None``."""
+        return self._projection_tracker
+
+    def attach_observability(
+        self,
+        *,
+        cost_ledger: CostLedger | None = None,
+        activity_stream: ActivityStream | None = None,
+        projection_tracker: ProjectionTracker | None = None,
+    ) -> None:
+        """Attach Phase 13.5 observability sinks created by ``run_loop``."""
+        if cost_ledger is not None:
+            self._cost_ledger = cost_ledger
+        if activity_stream is not None:
+            self._activity_stream = activity_stream
+        if projection_tracker is not None:
+            self._projection_tracker = projection_tracker
 
     def before_phase(
         self,
@@ -312,7 +394,30 @@ class RuntimeWiring:
         context: LoopContext,
     ) -> PhaseRuntime:
         """Prepare the runtime for one phase."""
-        runtime = PhaseRuntime(slot=slot)
+        if (
+            self._cost_ledger is None
+            and getattr(context, "cost_ledger", None) is not None
+        ):
+            self._cost_ledger = context.cost_ledger
+        if (
+            self._activity_stream is None
+            and getattr(context, "activity_stream", None) is not None
+        ):
+            self._activity_stream = context.activity_stream
+
+        attempt = self._slot_attempts.get(slot.name, 0) + 1
+        self._slot_attempts[slot.name] = attempt
+
+        bus_offset = 0
+        if context.evidence_bus is not None:
+            with contextlib.suppress(Exception):
+                bus_offset = len(context.evidence_bus.peek())
+
+        runtime = PhaseRuntime(
+            slot=slot,
+            bus_start_offset=bus_offset,
+            attempt_number=attempt,
+        )
 
         workspace_paths = tuple(getattr(slot, "workspace_paths", ()))
         clone_root = getattr(context, "clone_root", None)
@@ -344,60 +449,480 @@ class RuntimeWiring:
         runtime: PhaseRuntime,
         context: LoopContext,
     ) -> Any:
-        """Invoke the agent under attenuation, cancellation, and timeout.
-
-        Deterministic agents run without attenuation. Attenuation
-        protects against untrusted LLM output; deterministic agents do
-        not call an LLM and cannot be prompt-injected, so attenuating
-        them adds no security and blocks the trusted writes their
-        deterministic work requires (for example, the recon agent's
-        CPG output directory, which lives as a sibling of the clone).
-        The ``capability_tags`` on the agent spec carry the signal.
-
-        Raises:
-            CancellationRequested: When the token is set before or
-                during the call.
-            CodeGuardianError: With code ``SYS_INTERNAL`` when the
-                agent exceeds its timeout.
-            BaseException: Any exception the agent raises, propagated
-                unchanged.
-        """
+        """Invoke the agent under attenuation, cancellation, timeout, and live activity bridges."""
         if self._cancellation_token is not None:
             self._cancellation_token.check()
 
-        if "deterministic" in agent_spec.capability_tags:
-            return await self._invoke_with_timeout_and_cancel(
-                agent_spec,
-                agent_input,
-                runtime,
+        is_sandbox = _is_sandbox_slot(slot, agent_spec)
+        if is_sandbox:
+            self._emit_sandbox_started(slot, agent_spec, runtime)
+
+        start_mono = time.monotonic()
+        ticker_stop = asyncio.Event()
+        ticker_task: asyncio.Task[None] | None = None
+        if self._activity_stream is not None and self._heartbeat_interval_s > 0:
+            ticker_task = asyncio.create_task(
+                self._run_activity_ticker(
+                    slot=slot,
+                    agent_spec=agent_spec,
+                    runtime=runtime,
+                    context=context,
+                    start_mono=start_mono,
+                    stop_event=ticker_stop,
+                )
             )
 
-        slot_permissions = getattr(slot, "agent_permissions", None)
-        permissions = (
-            slot_permissions
-            if isinstance(slot_permissions, PluginPermissions)
-            else self._default_agent_permissions
-        )
-        clone_root = getattr(context, "clone_root", None)
-        trusted_read_paths = self._build_trusted_read_paths(slot, context)
+        try:
+            if "deterministic" in agent_spec.capability_tags:
+                result = await self._invoke_with_timeout_and_cancel(
+                    agent_spec,
+                    agent_input,
+                    runtime,
+                )
+            else:
+                slot_permissions = getattr(slot, "agent_permissions", None)
+                permissions = (
+                    slot_permissions
+                    if isinstance(slot_permissions, PluginPermissions)
+                    else self._default_agent_permissions
+                )
+                clone_root = getattr(context, "clone_root", None)
+                trusted_read_paths = self._build_trusted_read_paths(slot, context)
 
-        with attenuated_dispatch(
-            agent_name=agent_spec.name,
-            agent_permissions=permissions,
-            parent_permissions=None,
-            skill_permissions=None,
-            sandbox_root=clone_root,
-            trusted_read_paths=trusted_read_paths,
-            phase=_audit_phase_for(slot.name),
-            audit_writer=self._audit_writer,
-            run_id=self._run_id,
-        ) as attenuation:
-            runtime.attenuation = attenuation
-            self._record_read_grants(slot, agent_spec, runtime, attenuation)
-            return await self._invoke_with_timeout_and_cancel(
-                agent_spec,
-                agent_input,
-                runtime,
+                with attenuated_dispatch(
+                    agent_name=agent_spec.name,
+                    agent_permissions=permissions,
+                    parent_permissions=None,
+                    skill_permissions=None,
+                    sandbox_root=clone_root,
+                    trusted_read_paths=trusted_read_paths,
+                    phase=_audit_phase_for(slot.name),
+                    audit_writer=self._audit_writer,
+                    run_id=self._run_id,
+                ) as attenuation:
+                    runtime.attenuation = attenuation
+                    self._record_read_grants(slot, agent_spec, runtime, attenuation)
+                    result = await self._invoke_with_timeout_and_cancel(
+                        agent_spec,
+                        agent_input,
+                        runtime,
+                    )
+
+            self._flush_live_bus_events(slot, agent_spec, runtime, context)
+            if is_sandbox:
+                elapsed_ms = max(0, int((time.monotonic() - start_mono) * 1000))
+                self._emit_sandbox_finished(
+                    slot=slot,
+                    agent_spec=agent_spec,
+                    runtime=runtime,
+                    output=result,
+                    error=None,
+                    duration_ms=elapsed_ms,
+                )
+            return result
+        except BaseException as exc:
+            self._flush_live_bus_events(slot, agent_spec, runtime, context)
+            if is_sandbox:
+                elapsed_ms = max(0, int((time.monotonic() - start_mono) * 1000))
+                self._emit_sandbox_finished(
+                    slot=slot,
+                    agent_spec=agent_spec,
+                    runtime=runtime,
+                    output=None,
+                    error=exc,
+                    duration_ms=elapsed_ms,
+                )
+            raise
+        finally:
+            ticker_stop.set()
+            if ticker_task is not None:
+                ticker_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await ticker_task
+
+    async def _run_activity_ticker(
+        self,
+        *,
+        slot: PhaseSlot,
+        agent_spec: AgentSpec,
+        runtime: PhaseRuntime,
+        context: LoopContext,
+        start_mono: float,
+        stop_event: asyncio.Event,
+    ) -> None:
+        """Periodically flush new ``EvidenceBus`` events and emit heartbeat ticks."""
+        estimated_ms = (
+            int(runtime.agent_timeout_s * 1000)
+            if runtime.agent_timeout_s is not None
+            else None
+        )
+        while not stop_event.is_set():
+            try:
+                await asyncio.wait_for(
+                    stop_event.wait(), timeout=self._heartbeat_interval_s
+                )
+                break
+            except TimeoutError:
+                pass
+
+            self._flush_live_bus_events(slot, agent_spec, runtime, context)
+            stream = self._activity_stream
+            if stream is None:
+                continue
+            elapsed_ms = max(1, int((time.monotonic() - start_mono) * 1000))
+            with contextlib.suppress(Exception):
+                stream.emit(
+                    slot=slot.name,
+                    kind="heartbeat",
+                    summary=f"{agent_spec.name} running ({elapsed_ms} ms)",
+                    payload=HeartbeatPayload(
+                        slot=slot.name,
+                        message=f"{agent_spec.name} running ({elapsed_ms} ms)",
+                        elapsed_ms=elapsed_ms,
+                        estimated_ms=estimated_ms,
+                    ),
+                )
+
+    def _flush_live_bus_events(
+        self,
+        slot: PhaseSlot,
+        agent_spec: AgentSpec,
+        runtime: PhaseRuntime,
+        context: LoopContext,
+    ) -> None:
+        """Non-destructively bridge any new ``EvidenceBus`` events into ``ActivityStream``."""
+        if self._activity_stream is None or context.evidence_bus is None:
+            return
+        with contextlib.suppress(Exception):
+            peeked = context.evidence_bus.peek()
+            if len(peeked) > runtime.bus_start_offset:
+                self._bridge_evidence_slice(
+                    slot_name=slot.name,
+                    agent_name=agent_spec.name,
+                    runtime=runtime,
+                    events=peeked[runtime.bus_start_offset :],
+                    start_index=runtime.bus_start_offset,
+                )
+
+    def _bridge_evidence_slice(
+        self,
+        *,
+        slot_name: str,
+        agent_name: str,
+        runtime: PhaseRuntime,
+        events: Sequence[HotEvent],
+        start_index: int = 0,
+    ) -> None:
+        """Convert ``HotEvent`` records into idempotent ``ActivityEvent`` emissions."""
+        stream = self._activity_stream
+        if stream is None or not events:
+            return
+
+        total_known = len(events) if len(events) > 1 else None
+        for offset, ev in enumerate(events):
+            global_idx = start_index + offset
+            idem_key = f"{self._run_id}:{slot_name}:attempt-{runtime.attempt_number}:ev-{global_idx}"
+            with contextlib.suppress(Exception):
+                self._emit_hot_event_as_activity(
+                    stream=stream,
+                    slot_name=slot_name,
+                    agent_name=agent_name,
+                    runtime=runtime,
+                    event=ev,
+                    idempotency_key=idem_key,
+                    fallback_total=total_known,
+                )
+
+    def _emit_hot_event_as_activity(
+        self,
+        *,
+        stream: ActivityStream,
+        slot_name: str,
+        agent_name: str,
+        runtime: PhaseRuntime,
+        event: HotEvent,
+        idempotency_key: str,
+        fallback_total: int | None = None,
+    ) -> ActivityEvent:
+        """Map one ``HotEvent`` to a typed ``ActivityEvent`` and emit it."""
+        type_name = type(event).__name__
+        fields = _extract_event_fields(event)
+        ev_kind = str(
+            fields.get("kind") or fields.get("event_type") or type_name
+        ).lower()
+        role = str(fields.get("role") or fields.get("agent") or agent_name)
+
+        if "sandbox" in ev_kind or "test_suite" in ev_kind:
+            cmd = str(
+                fields.get("command_summary")
+                or fields.get("command")
+                or f"{slot_name} test"
+            )
+            phase = _coerce_activity_phase(
+                fields.get("phase") or fields.get("status"),
+                default="completed",
+            )
+            passed = int(fields.get("passed_count") or fields.get("passed") or 0)
+            failed = int(fields.get("failed_count") or fields.get("failed") or 0)
+            dur = fields.get("duration_ms") or fields.get("latency_ms")
+            excerpt = str(fields.get("output_excerpt") or fields.get("output") or "")
+            summary = str(fields.get("summary") or f"Sandbox {cmd} ({phase})")
+            return stream.emit(
+                slot=slot_name,
+                kind="sandbox_exec",
+                summary=summary,
+                payload=SandboxExecPayload(
+                    slot=slot_name,
+                    command_summary=cmd,
+                    phase=phase,
+                    passed_count=max(0, passed),
+                    failed_count=max(0, failed),
+                    duration_ms=int(dur) if dur is not None else None,
+                    output_excerpt=excerpt,
+                ),
+                idempotency_key=idempotency_key,
+            )
+
+        if "verifier" in ev_kind or "verdict" in ev_kind:
+            verifier = str(fields.get("verifier") or agent_name)
+            attempt = int(fields.get("attempt") or runtime.attempt_number)
+            verdict = str(fields.get("verdict") or fields.get("outcome") or "pass")
+            reason = str(fields.get("reason") or fields.get("message") or "")
+            dur = fields.get("duration_ms") or fields.get("latency_ms")
+            summary = str(fields.get("summary") or f"{verifier} verdict: {verdict}")
+            return stream.emit(
+                slot=slot_name,
+                kind="verifier_pass",
+                summary=summary,
+                payload=VerifierPassPayload(
+                    slot=slot_name,
+                    verifier=verifier,
+                    attempt=max(1, attempt),
+                    verdict=verdict,
+                    reason=reason,
+                    duration_ms=int(dur) if dur is not None else None,
+                ),
+                idempotency_key=idempotency_key,
+            )
+
+        if "llm" in ev_kind or "model" in ev_kind:
+            provider = str(fields.get("provider") or "unknown")
+            model = str(fields.get("model") or "unknown")
+            phase = _coerce_activity_phase(
+                fields.get("phase") or fields.get("status"),
+                default="completed",
+            )
+            dur = fields.get("latency_ms") or fields.get("duration_ms")
+            raw_cost = fields.get("cost_usd")
+            summary = str(
+                fields.get("summary") or f"{role} model call ({provider}/{model})"
+            )
+            return stream.emit(
+                slot=slot_name,
+                kind="llm_call",
+                summary=summary,
+                payload=LlmCallPayload(
+                    role=role,
+                    provider=provider,
+                    model=model,
+                    phase=phase,
+                    latency_ms=int(dur) if dur is not None else None,
+                    input_tokens=max(0, int(fields.get("input_tokens") or 0)),
+                    output_tokens=max(0, int(fields.get("output_tokens") or 0)),
+                    cached_tokens=max(0, int(fields.get("cached_tokens") or 0)),
+                    cost_usd=float(raw_cost) if raw_cost is not None else None,
+                    error_code=(
+                        str(fields["error_code"])
+                        if fields.get("error_code") is not None
+                        else None
+                    ),
+                ),
+                idempotency_key=idempotency_key,
+            )
+
+        if "budget" in ev_kind or "heartbeat" in ev_kind:
+            msg = str(
+                fields.get("message")
+                or fields.get("summary")
+                or f"{type_name} in {slot_name}"
+            )
+            elapsed = max(0, int(fields.get("elapsed_ms") or 0))
+            return stream.emit(
+                slot=slot_name,
+                kind="heartbeat",
+                summary=msg,
+                payload=HeartbeatPayload(
+                    slot=slot_name,
+                    message=msg,
+                    elapsed_ms=elapsed,
+                ),
+                idempotency_key=idempotency_key,
+            )
+
+        runtime.tool_step_counter += 1
+        raw_step = fields.get("step_index") or fields.get("step")
+        step_index = (
+            max(1, int(raw_step)) if raw_step is not None else runtime.tool_step_counter
+        )
+        raw_total = fields.get("total_steps") or fields.get("total")
+        total_steps = (
+            max(step_index, int(raw_total))
+            if raw_total is not None
+            else (
+                max(step_index, fallback_total)
+                if fallback_total is not None and fallback_total >= step_index
+                else None
+            )
+        )
+        tool_name = str(fields.get("tool_name") or fields.get("tool") or type_name)
+        target = str(
+            fields.get("target_summary")
+            or fields.get("target")
+            or fields.get("path")
+            or fields.get("file_path")
+            or fields.get("symbol")
+            or slot_name
+        )
+        phase = _coerce_activity_phase(
+            fields.get("phase") or fields.get("status"),
+            default="completed",
+        )
+        dur = fields.get("duration_ms") or fields.get("latency_ms")
+        outcome = str(fields.get("outcome") or fields.get("message") or "")
+        step_label = (
+            f"step {step_index} of {total_steps}"
+            if total_steps is not None
+            else f"step {step_index}"
+        )
+        summary = str(
+            fields.get("summary") or f"{role}: {tool_name} on {target} ({step_label})"
+        )
+        return stream.emit(
+            slot=slot_name,
+            kind="tool_call",
+            summary=summary,
+            payload=ToolCallPayload(
+                role=role,
+                tool_name=tool_name,
+                target_summary=target,
+                step_index=step_index,
+                total_steps=total_steps,
+                phase=phase,
+                duration_ms=int(dur) if dur is not None else None,
+                outcome=outcome,
+            ),
+            idempotency_key=idempotency_key,
+        )
+
+    def _emit_sandbox_started(
+        self,
+        slot: PhaseSlot,
+        agent_spec: AgentSpec,
+        runtime: PhaseRuntime,
+    ) -> None:
+        stream = self._activity_stream
+        if stream is None:
+            return
+        cmd = f"{agent_spec.name} ({slot.name})"
+        idem_key = (
+            f"{self._run_id}:{slot.name}:attempt-{runtime.attempt_number}:sandbox-start"
+        )
+        with contextlib.suppress(Exception):
+            stream.emit(
+                slot=slot.name,
+                kind="sandbox_exec",
+                summary=f"Starting sandbox execution for {slot.name}",
+                payload=SandboxExecPayload(
+                    slot=slot.name,
+                    command_summary=cmd,
+                    phase="started",
+                ),
+                idempotency_key=idem_key,
+            )
+
+    def _emit_sandbox_finished(
+        self,
+        *,
+        slot: PhaseSlot,
+        agent_spec: AgentSpec,
+        runtime: PhaseRuntime,
+        output: Any,
+        error: BaseException | None,
+        duration_ms: int,
+    ) -> None:
+        stream = self._activity_stream
+        if stream is None:
+            return
+        passed = int(getattr(output, "passed", getattr(output, "passed_count", 0)) or 0)
+        failed = int(getattr(output, "failed", getattr(output, "failed_count", 0)) or 0)
+        excerpt = str(
+            getattr(output, "output", getattr(output, "summary", ""))
+            or (str(error) if error is not None else "")
+        )
+        ok = error is None and bool(
+            getattr(output, "ok", getattr(output, "passed", True))
+        )
+        phase: ActivityPhase = "completed" if ok else "failed"
+        cmd = str(getattr(output, "command", f"{agent_spec.name} ({slot.name})"))
+        summary = (
+            f"Sandbox {slot.name} passed ({passed} passed, {failed} failed)"
+            if ok
+            else f"Sandbox {slot.name} failed ({passed} passed, {failed} failed)"
+        )
+        idem_key = (
+            f"{self._run_id}:{slot.name}:attempt-{runtime.attempt_number}:sandbox-end"
+        )
+        with contextlib.suppress(Exception):
+            stream.emit(
+                slot=slot.name,
+                kind="sandbox_exec",
+                summary=summary,
+                payload=SandboxExecPayload(
+                    slot=slot.name,
+                    command_summary=cmd,
+                    phase=phase,
+                    passed_count=max(0, passed),
+                    failed_count=max(0, failed),
+                    duration_ms=duration_ms,
+                    output_excerpt=excerpt,
+                ),
+                idempotency_key=idem_key,
+            )
+
+    def _emit_verifier_outcome(
+        self,
+        slot: PhaseSlot,
+        execution: SlotExecution,
+        runtime: PhaseRuntime,
+    ) -> None:
+        stream = self._activity_stream
+        if stream is None or not _is_verifier_slot(slot.name, execution.agent_name):
+            return
+        verdict = str(
+            getattr(execution.output, "verdict", "pass" if execution.ok else "fail")
+        )
+        reason = str(
+            getattr(execution.output, "reason", "")
+            or (execution.error.message if execution.error is not None else "")
+        )
+        dur = _latency_ms(execution.started_at, execution.finished_at)
+        idem_key = (
+            f"{self._run_id}:{slot.name}:attempt-{runtime.attempt_number}:verifier-end"
+        )
+        with contextlib.suppress(Exception):
+            stream.emit(
+                slot=slot.name,
+                kind="verifier_pass",
+                summary=f"{execution.agent_name} verdict: {verdict}",
+                payload=VerifierPassPayload(
+                    slot=slot.name,
+                    verifier=execution.agent_name,
+                    attempt=runtime.attempt_number,
+                    verdict=verdict,
+                    reason=reason,
+                    duration_ms=dur,
+                ),
+                idempotency_key=idem_key,
             )
 
     def _build_trusted_read_paths(
@@ -477,7 +1002,9 @@ class RuntimeWiring:
                             "status": "success",
                             "attenuation": {
                                 "agent": agent_spec.name,
-                                "trusted_read_paths": list(attenuation.trusted_read_paths),
+                                "trusted_read_paths": list(
+                                    attenuation.trusted_read_paths
+                                ),
                             },
                         },
                     }
@@ -517,7 +1044,17 @@ class RuntimeWiring:
         runtime: PhaseRuntime,
         context: LoopContext,
     ) -> PhaseOutcome:
-        """Finalize one phase: rollback, cold tier, metrics, trace."""
+        """Finalize one phase: bridge events, rollback, cold tier, metrics, trace."""
+        if execution.events:
+            self._bridge_evidence_slice(
+                slot_name=slot.name,
+                agent_name=execution.agent_name,
+                runtime=runtime,
+                events=execution.events,
+                start_index=runtime.bus_start_offset,
+            )
+        self._emit_verifier_outcome(slot, execution, runtime)
+
         outcome = PhaseOutcome()
         if not execution.ok and runtime.snapshot is not None:
             try:
@@ -542,12 +1079,12 @@ class RuntimeWiring:
         diff: str,
         context: LoopContext,
     ) -> bool:
-        """Request apply consent for a diff.
-
-        Returns True when no consent gate is configured, or when the
-        consent was approved.
-        """
-        if self._store is None or self._audit_writer is None or self._consent_origin is None:
+        """Request apply consent for a diff."""
+        if (
+            self._store is None
+            or self._audit_writer is None
+            or self._consent_origin is None
+        ):
             return True
 
         blast = context.results.get("blast")
@@ -555,7 +1092,9 @@ class RuntimeWiring:
             return True
 
         target_path = str(getattr(blast, "target_path", "") or "")
-        recommendation = str(getattr(blast, "recommendation_adjusted", "review") or "review")
+        recommendation = str(
+            getattr(blast, "recommendation_adjusted", "review") or "review"
+        )
         try:
             consent = request_apply_consent(
                 store=self._store,
@@ -599,7 +1138,9 @@ class RuntimeWiring:
         events = execution.events or ()
         decision_log = events_to_decision_log(events) if events else None
         attenuation_entry = (
-            runtime.attenuation.to_decision_log_entry() if runtime.attenuation is not None else None
+            runtime.attenuation.to_decision_log_entry()
+            if runtime.attenuation is not None
+            else None
         )
         if decision_log is not None and attenuation_entry is not None:
             decision_log = [*decision_log, attenuation_entry]
@@ -637,7 +1178,9 @@ class RuntimeWiring:
             finished_at=execution.finished_at,
             ok=execution.ok,
             retries=0,
-            error_message=(execution.error.message if execution.error is not None else None),
+            error_message=(
+                execution.error.message if execution.error is not None else None
+            ),
         )
         with contextlib.suppress(Exception):
             self._metrics.record_phase_timing(timing)

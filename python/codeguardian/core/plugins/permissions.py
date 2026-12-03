@@ -117,8 +117,12 @@ class _NetworkScope:
     allow_loopback: bool
 
 
-_ACTIVE: ContextVar[PluginPermissions | None] = ContextVar("_cg_active_plugin_perms", default=None)
-_ACTIVE_NAME: ContextVar[str | None] = ContextVar("_cg_active_plugin_name", default=None)
+_ACTIVE: ContextVar[PluginPermissions | None] = ContextVar(
+    "_cg_active_plugin_perms", default=None
+)
+_ACTIVE_NAME: ContextVar[str | None] = ContextVar(
+    "_cg_active_plugin_name", default=None
+)
 _AGENT_MODE: ContextVar[AgentMode | None] = ContextVar("_cg_agent_mode", default=None)
 _SANDBOX_ROOT: ContextVar[Path | None] = ContextVar("_cg_sandbox_root", default=None)
 _SANDBOX_READ_EXTRAS: ContextVar[tuple[Path, ...]] = ContextVar(

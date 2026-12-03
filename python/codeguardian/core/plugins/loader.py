@@ -110,7 +110,9 @@ class BundledSource:
             for plugin_dir in sorted(type_dir.iterdir()):
                 if not plugin_dir.is_dir() or plugin_dir.name.startswith("_"):
                     continue
-                module_path = f"{self.package_name}.{type_dir_name}.{plugin_dir.name}.plugin"
+                module_path = (
+                    f"{self.package_name}.{type_dir_name}.{plugin_dir.name}.plugin"
+                )
                 try:
                     module = importlib.import_module(module_path)
                 except Exception as exc:

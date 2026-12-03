@@ -11,7 +11,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.skills.evolver import (
     discard_candidates,
     list_candidates,
@@ -78,7 +77,9 @@ class TestWriteRead:
         assert list_candidates(shadow_path) == []
 
     def test_read_wrong_shape_returns_empty(self, shadow_path: Path) -> None:
-        shadow_path.write_text(json.dumps({"candidates": "not-a-list"}), encoding="utf-8")
+        shadow_path.write_text(
+            json.dumps({"candidates": "not-a-list"}), encoding="utf-8"
+        )
         assert list_candidates(shadow_path) == []
 
 
@@ -107,7 +108,9 @@ class TestShadowIsolation:
         assert count_nodes(store) == 0
         assert count_edges(store) == 0
 
-    def test_discard_leaves_db_untouched(self, store: SQLiteStore, shadow_path: Path) -> None:
+    def test_discard_leaves_db_untouched(
+        self, store: SQLiteStore, shadow_path: Path
+    ) -> None:
         write_candidates(shadow_path, [_edge("a", "b")])
         discard_candidates(shadow_path)
         assert count_nodes(store) == 0
@@ -115,12 +118,16 @@ class TestShadowIsolation:
 
 
 class TestPromotion:
-    def test_empty_file_promotes_nothing(self, store: SQLiteStore, shadow_path: Path) -> None:
+    def test_empty_file_promotes_nothing(
+        self, store: SQLiteStore, shadow_path: Path
+    ) -> None:
         write_candidates(shadow_path, [])
         assert promote_candidates(store, shadow_path) == 0
         assert count_nodes(store) == 0
 
-    def test_missing_file_promotes_nothing(self, store: SQLiteStore, shadow_path: Path) -> None:
+    def test_missing_file_promotes_nothing(
+        self, store: SQLiteStore, shadow_path: Path
+    ) -> None:
         assert promote_candidates(store, shadow_path) == 0
 
     def test_valid_edge_promoted(self, store: SQLiteStore, shadow_path: Path) -> None:
@@ -134,14 +141,18 @@ class TestPromotion:
         edges = get_all_edges(store)
         assert any(e.src == "a" and e.dst == "b" for e in edges)
 
-    def test_low_weight_not_promoted(self, store: SQLiteStore, shadow_path: Path) -> None:
+    def test_low_weight_not_promoted(
+        self, store: SQLiteStore, shadow_path: Path
+    ) -> None:
         write_candidates(shadow_path, [_edge("a", "b", weight=0.3)])
         promoted = promote_candidates(store, shadow_path, min_weight=0.5)
         assert promoted == 0
         assert count_nodes(store) == 0
         assert count_edges(store) == 0
 
-    def test_mixed_weights_partial_promotion(self, store: SQLiteStore, shadow_path: Path) -> None:
+    def test_mixed_weights_partial_promotion(
+        self, store: SQLiteStore, shadow_path: Path
+    ) -> None:
         write_candidates(
             shadow_path,
             [
@@ -154,7 +165,9 @@ class TestPromotion:
         assert get_node(store, "strong-a") is not None
         assert get_node(store, "weak-a") is None
 
-    def test_existing_node_not_duplicated(self, store: SQLiteStore, shadow_path: Path) -> None:
+    def test_existing_node_not_duplicated(
+        self, store: SQLiteStore, shadow_path: Path
+    ) -> None:
         from codeguardian.core.skills.graph_store import upsert_node
         from codeguardian.core.skills.types import SkillNode
 
@@ -170,4 +183,4 @@ class TestPromotion:
 
 
 # Standard-library import needed by the fixture above.
-import tempfile  # noqa: E402
+import tempfile

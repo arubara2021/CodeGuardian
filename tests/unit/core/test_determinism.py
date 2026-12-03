@@ -57,7 +57,9 @@ class FakeProvider:
     def __init__(self, responses: list[str]) -> None:
         self._responses = list(responses)
 
-    async def complete(self, prompt: str, model: str, options: ModelOptions) -> ModelResponse:
+    async def complete(
+        self, prompt: str, model: str, options: ModelOptions
+    ) -> ModelResponse:
         if not self._responses:
             raise RuntimeError("fake provider out of responses")
         text = self._responses.pop(0)

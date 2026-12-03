@@ -8,7 +8,6 @@ their own cross-phase scenarios to this file.
 from __future__ import annotations
 
 import pytest
-
 from codeguardian.core.bridges import jsonrpc_bridge, pyo3_bridge
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 

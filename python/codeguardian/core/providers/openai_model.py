@@ -81,7 +81,9 @@ class OpenAIProvider:
                         ErrorCode.NET_UNREACHABLE,
                         f"{self._provider_name} is unreachable: {exc}",
                     ) from exc
-                _raise_for_status(response.status_code, response.text, self._provider_name)
+                _raise_for_status(
+                    response.status_code, response.text, self._provider_name
+                )
                 data = response.json()
         return self._parse_response(data, model)
 
@@ -129,7 +131,9 @@ class OpenAIProvider:
                     ) as response:
                         if not response.is_success:
                             body = (await response.aread()).decode("utf-8", "replace")
-                            _raise_for_status(response.status_code, body, self._provider_name)
+                            _raise_for_status(
+                                response.status_code, body, self._provider_name
+                            )
                         async for line in response.aiter_lines():
                             if not line.startswith("data: "):
                                 continue
@@ -151,7 +155,9 @@ class OpenAIProvider:
                                 final_finish_reason = str(finish_reason)
                             delta = choice.get("delta") or {}
                             reasoning = (
-                                delta.get("reasoning_content") or delta.get("reasoning") or ""
+                                delta.get("reasoning_content")
+                                or delta.get("reasoning")
+                                or ""
                             )
                             if isinstance(reasoning, str) and reasoning:
                                 reasoning_chars += len(reasoning)
@@ -185,7 +191,9 @@ class OpenAIProvider:
         ):
             async with self._make_client() as client:
                 try:
-                    response = await client.get("/models", headers=self._request_headers())
+                    response = await client.get(
+                        "/models", headers=self._request_headers()
+                    )
                 except httpx.TimeoutException as exc:
                     raise CodeGuardianError(
                         ErrorCode.NET_TIMEOUT,
@@ -196,7 +204,9 @@ class OpenAIProvider:
                         ErrorCode.NET_UNREACHABLE,
                         f"{self._provider_name} is unreachable: {exc}",
                     ) from exc
-                _raise_for_status(response.status_code, response.text, self._provider_name)
+                _raise_for_status(
+                    response.status_code, response.text, self._provider_name
+                )
                 data = response.json()
         result: list[ModelInfo] = []
         for item in data.get("data", []):
@@ -270,9 +280,13 @@ class OpenAIProvider:
         content = str(message.get("content") or "")
         finish_reason = str(choice.get("finish_reason", "stop"))
         if not content and finish_reason == "length":
-            reasoning = message.get("reasoning_content") or message.get("reasoning") or ""
+            reasoning = (
+                message.get("reasoning_content") or message.get("reasoning") or ""
+            )
             reasoning_chars = len(reasoning) if isinstance(reasoning, str) else 0
-            raise _budget_exhausted(self._provider_name, model, finish_reason, reasoning_chars)
+            raise _budget_exhausted(
+                self._provider_name, model, finish_reason, reasoning_chars
+            )
         usage = data.get("usage") or {}
         return ModelResponse(
             text=content,
@@ -337,7 +351,9 @@ def _raise_for_status(status: int, body: str, provider: str) -> None:
             f"{provider} rate limited the request: {snippet}",
         )
     if status == 400 and (
-        "context_length" in lowered or "maximum context" in lowered or "context window" in lowered
+        "context_length" in lowered
+        or "maximum context" in lowered
+        or "context window" in lowered
     ):
         raise CodeGuardianError(
             ErrorCode.MODEL_CONTEXT_EXCEEDED,

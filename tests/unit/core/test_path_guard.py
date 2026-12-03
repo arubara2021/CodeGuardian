@@ -12,7 +12,6 @@ import os
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError
 from codeguardian.core.orchestrator.path_guard import (
     canonicalize_and_contain,

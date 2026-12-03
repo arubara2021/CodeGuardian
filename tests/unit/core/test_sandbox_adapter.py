@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from codeguardian.core.agents._verifier_common import (
     ExecutionOutcome,
     SandboxExecutor,
@@ -253,7 +252,9 @@ class TestAdapterLifecycle:
     def test_destroy_failure_suppressed_when_body_raises(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             backend = FakeBackend()
-            backend.destroy_raises = CodeGuardianError(ErrorCode.SANDBOX_NOT_FOUND, "already gone")
+            backend.destroy_raises = CodeGuardianError(
+                ErrorCode.SANDBOX_NOT_FOUND, "already gone"
+            )
             with (
                 pytest.raises(RuntimeError, match="body raised"),
                 SandboxExecutorAdapter(backend, make_spec(Path(tmp))),
@@ -263,7 +264,9 @@ class TestAdapterLifecycle:
     def test_destroy_failure_raised_when_body_ok(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             backend = FakeBackend()
-            backend.destroy_raises = CodeGuardianError(ErrorCode.SANDBOX_NOT_FOUND, "already gone")
+            backend.destroy_raises = CodeGuardianError(
+                ErrorCode.SANDBOX_NOT_FOUND, "already gone"
+            )
             with (
                 pytest.raises(CodeGuardianError),
                 SandboxExecutorAdapter(backend, make_spec(Path(tmp))),
@@ -600,7 +603,9 @@ class TestAttenuatedDispatch:
             assert inner.effective.filesystem == "read_only"
             assert inner.effective.network is True
 
-    def test_trusted_read_paths_allow_reads_and_block_writes(self, tmp_path: Path) -> None:
+    def test_trusted_read_paths_allow_reads_and_block_writes(
+        self, tmp_path: Path
+    ) -> None:
         sandbox = tmp_path / "sandbox"
         trusted = tmp_path / "trusted"
         outside = tmp_path / "outside"
@@ -639,7 +644,9 @@ class TestAttenuatedDispatch:
             with pytest.raises(PermissionError):
                 secret_file.read_text(encoding="utf-8")
 
-    def test_trusted_read_paths_recorded_in_decision_log_and_audit(self, tmp_path: Path) -> None:
+    def test_trusted_read_paths_recorded_in_decision_log_and_audit(
+        self, tmp_path: Path
+    ) -> None:
         writer = RecordingAuditWriter()
         agent = PluginPermissions(filesystem="sandbox_only", network=False)
         with attenuated_dispatch(
@@ -673,7 +680,9 @@ class TestModelInferenceScope:
         )
 
         install_audit_hook()
-        outer = PluginPermissions(filesystem="sandbox_only", network=False, process_spawn=False)
+        outer = PluginPermissions(
+            filesystem="sandbox_only", network=False, process_spawn=False
+        )
 
         with plugin_active("analyst", outer):
             with pytest.raises(PermissionError):
@@ -707,7 +716,9 @@ class TestModelInferenceScope:
         )
 
         install_audit_hook()
-        outer = PluginPermissions(filesystem="sandbox_only", network=False, process_spawn=False)
+        outer = PluginPermissions(
+            filesystem="sandbox_only", network=False, process_spawn=False
+        )
 
         with (
             plugin_active("analyst", outer),

@@ -198,7 +198,9 @@ def personalized_pagerank(
     if not closure:
         return []
 
-    filtered_edges = [edge for edge in edges_list if edge.src in closure and edge.dst in closure]
+    filtered_edges = [
+        edge for edge in edges_list if edge.src in closure and edge.dst in closure
+    ]
     incoming, _ = _build_adjacency(filtered_edges, reverse_multiplier)
 
     seed_weight = 1.0 / len(seed_list)
@@ -220,7 +222,9 @@ def personalized_pagerank(
             norm = sum(weight for _, weight in contributions) or 1.0
             incoming_component = total / norm
             seed_component = seed_weight if node in seed_list else 0.0
-            new_scores[node] = _DAMPING * incoming_component + (1.0 - _DAMPING) * seed_component
+            new_scores[node] = (
+                _DAMPING * incoming_component + (1.0 - _DAMPING) * seed_component
+            )
 
         delta = sum(abs(new_scores[node] - scores.get(node, 0.0)) for node in nodes)
         scores = new_scores

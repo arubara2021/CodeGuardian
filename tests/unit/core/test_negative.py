@@ -12,7 +12,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.skills.negative import (
     add_record,
     adopt,
@@ -179,7 +178,9 @@ class TestForgettingCurve:
                 last_seen=_iso_days_ago(90),
             ),
         )
-        apply_forgetting_curve(store, decay_factor=0.9, reference_days=30, min_confidence=0.01)
+        apply_forgetting_curve(
+            store, decay_factor=0.9, reference_days=30, min_confidence=0.01
+        )
         loaded = get_record(store, "old")
         assert loaded is not None
         assert loaded.confidence < 0.9
@@ -193,7 +194,9 @@ class TestForgettingCurve:
                 last_seen=_iso_days_ago(0),
             ),
         )
-        apply_forgetting_curve(store, decay_factor=0.9, reference_days=30, min_confidence=0.01)
+        apply_forgetting_curve(
+            store, decay_factor=0.9, reference_days=30, min_confidence=0.01
+        )
         loaded = get_record(store, "fresh")
         assert loaded is not None
         assert loaded.confidence == pytest.approx(0.9)

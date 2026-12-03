@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.agents import _store_context
 from codeguardian.core.agents._runtime import (
     classify_failure,
@@ -145,7 +144,9 @@ class TestRecordCall:
         assert row["failure_category"] is None
         assert row["verdict_reason"] is None
 
-    def test_identical_inputs_produce_identical_hashes(self, store: SQLiteStore) -> None:
+    def test_identical_inputs_produce_identical_hashes(
+        self, store: SQLiteStore
+    ) -> None:
         cid1 = record_call(
             store,
             role="analyst",
@@ -166,7 +167,9 @@ class TestRecordCall:
         assert row1["context_hash"] == row2["context_hash"]
         assert row1["output_hash"] == row2["output_hash"]
 
-    def test_different_inputs_produce_different_hashes(self, store: SQLiteStore) -> None:
+    def test_different_inputs_produce_different_hashes(
+        self, store: SQLiteStore
+    ) -> None:
         cid1 = record_call(store, role="analyst", prompt="a")
         cid2 = record_call(store, role="analyst", prompt="b")
         row1 = store.query("SELECT * FROM agent_calls WHERE call_id = ?", (cid1,))[0]
@@ -217,8 +220,16 @@ class TestRecordCall:
             store,
             role="analyst",
             tool_chain=[
-                {"tool": "function-body", "input": {"path": "a.py"}, "output_bytes": 42},
-                {"tool": "code-skeleton", "input": {"path": "a.py"}, "output_bytes": 120},
+                {
+                    "tool": "function-body",
+                    "input": {"path": "a.py"},
+                    "output_bytes": 42,
+                },
+                {
+                    "tool": "code-skeleton",
+                    "input": {"path": "a.py"},
+                    "output_bytes": 120,
+                },
             ],
         )
         row = store.query("SELECT * FROM agent_calls WHERE call_id = ?", (call_id,))[0]
@@ -238,7 +249,12 @@ class TestRecordCall:
                     "verdict": "rejected",
                     "reason": "signature_drift",
                 },
-                {"step": "pre_check", "candidate": 1, "verdict": "accepted", "reason": None},
+                {
+                    "step": "pre_check",
+                    "candidate": 1,
+                    "verdict": "accepted",
+                    "reason": None,
+                },
             ],
         )
         row = store.query("SELECT * FROM agent_calls WHERE call_id = ?", (call_id,))[0]
@@ -292,7 +308,9 @@ class TestFreshBarrier:
                 asyncio.run(barrier.call_async("some_other_method", {}))
             assert exc_info.value.code is ErrorCode.PLUGIN_PERMISSION_DENIED
 
-    def test_missing_declared_tool_raises_at_construction(self, registry: PluginRegistry) -> None:
+    def test_missing_declared_tool_raises_at_construction(
+        self, registry: PluginRegistry
+    ) -> None:
         with (
             pytest.raises(CodeGuardianError) as exc_info,
             fresh_barrier(

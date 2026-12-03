@@ -138,7 +138,8 @@ class VerifierLoop:
             [GenerationResult[GenT]],
             Awaitable[VerificationResult],
         ],
-        on_attempt: Callable[[int, GenerationResult[GenT], VerificationResult], None] | None = None,
+        on_attempt: Callable[[int, GenerationResult[GenT], VerificationResult], None]
+        | None = None,
     ) -> LoopOutcome[GenT]:
         """Run the loop until verification passes or attempts exhaust.
 
@@ -175,7 +176,8 @@ class VerifierLoop:
                     passed=False,
                     attempts=attempt,
                     halted_reason=(
-                        "generator refused: " + (generation.refusal_reason or "no reason given")
+                        "generator refused: "
+                        + (generation.refusal_reason or "no reason given")
                     ),
                 )
 

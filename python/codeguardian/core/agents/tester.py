@@ -241,7 +241,9 @@ class TesterAgent:
                 attempts=attempts,
             )
 
-        valid, reason = _validate_test_file(first.content, input.blast.contract_assertions)
+        valid, reason = _validate_test_file(
+            first.content, input.blast.contract_assertions
+        )
         if valid:
             sandbox_ok, sandbox_failure = _run_tests_in_sandbox(
                 input, first.content, "tester_validate.py"
@@ -254,7 +256,9 @@ class TesterAgent:
             **base_vars,
             "previous_test_attempt": first.content,
             "parse_error": reason if reason and "SyntaxError" in reason else "",
-            "old_code_failure": reason if reason and "assert" in (reason or "").lower() else "",
+            "old_code_failure": reason
+            if reason and "assert" in (reason or "").lower()
+            else "",
         }
         second = await _call_model(input, "1.1.0", retry_vars)
         attempts = 2
@@ -289,7 +293,9 @@ class TesterAgent:
                 ),
                 failure_reason=sandbox_failure or "sandbox run failed",
                 attempts=attempts,
-                test_quality=_build_test_quality(input, second.content, run_extras=False),
+                test_quality=_build_test_quality(
+                    input, second.content, run_extras=False
+                ),
             )
 
         return TesterResult(
@@ -307,7 +313,9 @@ class TesterAgent:
         )
 
 
-async def _call_tool(input: TesterInput, name: str, tool_input: dict[str, object]) -> str:
+async def _call_tool(
+    input: TesterInput, name: str, tool_input: dict[str, object]
+) -> str:
     with fresh_barrier(
         input.registry,
         name,
@@ -352,7 +360,9 @@ async def _call_model(
                 role="tester",
                 content="",
                 is_refusal=True,
-                refusal_reason=(f"model unavailable: {exc.code.value}: {exc.message[:150]}"),
+                refusal_reason=(
+                    f"model unavailable: {exc.code.value}: {exc.message[:150]}"
+                ),
             )
         raise
 
@@ -656,7 +666,13 @@ def _run_mutation_gate(
             try:
                 executor.write_file(input.target_path, mutation.mutated_source)
                 outcome = executor.run(
-                    ["python3", input.run_tests_runner, "tester_mutation.py", "-q", "--tb=no"],
+                    [
+                        "python3",
+                        input.run_tests_runner,
+                        "tester_mutation.py",
+                        "-q",
+                        "--tb=no",
+                    ],
                     timeout_s=120.0,
                 )
             except Exception:
@@ -688,8 +704,7 @@ def _run_coverage_check(
         return None
 
     module_name = input.target_path
-    if module_name.endswith(".py"):
-        module_name = module_name[:-3]
+    module_name = module_name.removesuffix(".py")
     module_name = module_name.replace("/", ".")
     if not module_name:
         return None

@@ -13,26 +13,26 @@ from . import permissions as _permissions
 
 _permissions.install_audit_hook()
 
-from .context_runtime import (  # noqa: E402
+from .context_runtime import (
     cpg_available,
     current_clone_root,
     current_cpg,
 )
-from .fault_barrier import (  # noqa: E402
+from .fault_barrier import (
     DEFAULT_METHOD_TIMEOUTS,
     BudgetTracker,
     FaultBarrier,
     shutdown_executor,
 )
-from .loader import (  # noqa: E402
+from .loader import (
     BundledSource,
     EntryPointSource,
     PluginSource,
     PluginSpec,
     discover_all,
 )
-from .manifest import PluginManifest, set_schema_path, validate  # noqa: E402
-from .permissions import (  # noqa: E402
+from .manifest import PluginManifest, set_schema_path, validate
+from .permissions import (
     AgentMode,
     FilesystemLevel,
     PluginPermissions,
@@ -44,8 +44,8 @@ from .permissions import (  # noqa: E402
     plugin_active,
     sandbox_scope,
 )
-from .registry import PluginRegistry, RegisteredPlugin  # noqa: E402
-from .versioning import (  # noqa: E402
+from .registry import PluginRegistry, RegisteredPlugin
+from .versioning import (
     KERNEL_INTERFACE_VERSION,
     Compatibility,
     check_interface_version,

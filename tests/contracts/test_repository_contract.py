@@ -19,7 +19,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.providers.github_repository import GitHubProvider
 from codeguardian.core.providers.gitlab_repository import GitLabProvider
@@ -184,7 +183,9 @@ class TestLocalProviderList:
 
 class TestLocalProviderDiff:
     def test_get_diff_modification(self, local_provider):
-        diff = local_provider.get_diff([FileChange(path="hello.txt", new_content="world\n")])
+        diff = local_provider.get_diff(
+            [FileChange(path="hello.txt", new_content="world\n")]
+        )
         assert "--- a/hello.txt" in diff
         assert "+++ b/hello.txt" in diff
         assert "-hello" in diff
@@ -192,7 +193,9 @@ class TestLocalProviderDiff:
         assert _git_apply_check(diff, local_provider.path)
 
     def test_get_diff_new_file(self, local_provider):
-        diff = local_provider.get_diff([FileChange(path="new.txt", new_content="fresh\n")])
+        diff = local_provider.get_diff(
+            [FileChange(path="new.txt", new_content="fresh\n")]
+        )
         assert "--- /dev/null" in diff
         assert "+++ b/new.txt" in diff
         assert "+fresh" in diff
@@ -209,7 +212,9 @@ class TestLocalProviderDiff:
         assert local_provider.get_diff([]) == ""
 
     def test_get_diff_identical_content_returns_empty(self, local_provider):
-        diff = local_provider.get_diff([FileChange(path="hello.txt", new_content="hello\n")])
+        diff = local_provider.get_diff(
+            [FileChange(path="hello.txt", new_content="hello\n")]
+        )
         assert diff == ""
 
     def test_get_diff_old_side_lacks_trailing_newline(self, local_provider):
@@ -221,7 +226,9 @@ class TestLocalProviderDiff:
         """
         clone_file = local_provider.path / "hello.txt"
         clone_file.write_bytes(b"hello")
-        diff = local_provider.get_diff([FileChange(path="hello.txt", new_content="hello\n")])
+        diff = local_provider.get_diff(
+            [FileChange(path="hello.txt", new_content="hello\n")]
+        )
         assert diff != ""
         assert "\\ No newline at end of file" in diff
         assert _git_apply_check(diff, local_provider.path)
@@ -229,14 +236,18 @@ class TestLocalProviderDiff:
     def test_get_diff_neither_side_has_trailing_newline(self, local_provider):
         clone_file = local_provider.path / "hello.txt"
         clone_file.write_bytes(b"hello")
-        diff = local_provider.get_diff([FileChange(path="hello.txt", new_content="world")])
+        diff = local_provider.get_diff(
+            [FileChange(path="hello.txt", new_content="world")]
+        )
         assert diff != ""
         assert diff.count("\\ No newline at end of file") == 2
         assert _git_apply_check(diff, local_provider.path)
 
     def test_get_diff_multi_hunk(self, local_provider):
         original = "".join(f"line{i}\n" for i in range(1, 21))
-        new = original.replace("line2\n", "CHANGED2\n").replace("line18\n", "CHANGED18\n")
+        new = original.replace("line2\n", "CHANGED2\n").replace(
+            "line18\n", "CHANGED18\n"
+        )
         (local_provider.path / "multi.txt").write_bytes(original.encode())
         diff = local_provider.get_diff([FileChange(path="multi.txt", new_content=new)])
         # Each hunk header contains "@@" at start and end, so count

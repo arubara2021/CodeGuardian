@@ -136,14 +136,18 @@ _CONFIG_INDICATORS: tuple[str, ...] = (
 )
 
 
-_TS_JS_IMPORT_FROM_RE = re.compile(r"""^\s*import\s+[^'"]*?from\s+['"]([^'"]+)['"]""", re.MULTILINE)
+_TS_JS_IMPORT_FROM_RE = re.compile(
+    r"""^\s*import\s+[^'"]*?from\s+['"]([^'"]+)['"]""", re.MULTILINE
+)
 _TS_JS_IMPORT_BARE_RE = re.compile(r"""^\s*import\s+['"]([^'"]+)['"]""", re.MULTILINE)
 _TS_JS_REQUIRE_RE = re.compile(r"""require\s*\(\s*['"]([^'"]+)['"]\s*\)""")
 
 _JAVA_IMPORT_RE = re.compile(r"^\s*import\s+(?:static\s+)?([\w.]+)\s*;", re.MULTILINE)
 
 _GO_SINGLE_IMPORT_RE = re.compile(r'^\s*import\s+"([^"]+)"', re.MULTILINE)
-_GO_BLOCK_IMPORT_RE = re.compile(r"^\s*import\s*\((.*?)^\s*\)", re.MULTILINE | re.DOTALL)
+_GO_BLOCK_IMPORT_RE = re.compile(
+    r"^\s*import\s*\((.*?)^\s*\)", re.MULTILINE | re.DOTALL
+)
 _GO_IMPORT_LINE_RE = re.compile(r'^\s*(?:\w+\s+)?"([^"]+)"', re.MULTILINE)
 
 _RUST_USE_RE = re.compile(r"^\s*use\s+([\w:]+)", re.MULTILINE)
@@ -261,10 +265,14 @@ class ReconAgent:
             file_importance=file_importance,
             token_budget=input.repo_map_token_budget,
         )
-        file_token_cost = {rel: max(1, len(source) // 4) for rel, _lang, source in files}
+        file_token_cost = {
+            rel: max(1, len(source) // 4) for rel, _lang, source in files
+        }
         test_setup = _detect_test_setup(input.clone_root, files)
         build_system, build_command = _detect_build_system(input.clone_root)
-        conventions = _read_conventions(input.clone_root, input.conventions_token_budget)
+        conventions = _read_conventions(
+            input.clone_root, input.conventions_token_budget
+        )
         declared = _build_declared(input.clone_root)
 
         dependency_status = (
@@ -323,7 +331,9 @@ class ReconAgent:
                 "build_command": build_command,
                 "conventions": conventions,
                 "declared": declared,
-                "file_importance": {rel: round(score, 6) for rel, score in file_importance.items()},
+                "file_importance": {
+                    rel: round(score, 6) for rel, score in file_importance.items()
+                },
                 "file_token_cost": file_token_cost,
             },
         }
@@ -419,7 +429,9 @@ def _build_dependency_graph(
     their module path semantics do not map cleanly to file paths
     without a compiler's view of the workspace.
     """
-    nodes = [{"id": rel, "type": "file", "language": language} for rel, language, _ in files]
+    nodes = [
+        {"id": rel, "type": "file", "language": language} for rel, language, _ in files
+    ]
     files_set = {rel for rel, _, _ in files}
     edges: list[dict[str, str]] = []
     seen: set[tuple[str, str]] = set()
@@ -565,7 +577,9 @@ def _resolve_java_import(module: str, files_set: set[str]) -> str | None:
     last = module.rsplit(".", 1)[-1]
     target_file = f"{last}.java"
     matches = sorted(
-        rel for rel in files_set if rel == target_file or rel.endswith(f"/{target_file}")
+        rel
+        for rel in files_set
+        if rel == target_file or rel.endswith(f"/{target_file}")
     )
     return matches[0] if matches else None
 
@@ -605,7 +619,9 @@ def _build_hierarchical_index(
             if isinstance(symbol, dict):
                 qualified = symbol.get("qualified_name") or symbol.get("name")
             else:
-                qualified = getattr(symbol, "qualified_name", None) or getattr(symbol, "name", None)
+                qualified = getattr(symbol, "qualified_name", None) or getattr(
+                    symbol, "name", None
+                )
             if qualified:
                 names.append(str(qualified))
         index[rel] = names
@@ -633,10 +649,14 @@ def _build_entrypoints(
         for node in tree.body:
             if isinstance(node, ast.If):
                 if _is_main_guard(node):
-                    entrypoints.append({"file": rel, "line": node.lineno, "type": "script"})
+                    entrypoints.append(
+                        {"file": rel, "line": node.lineno, "type": "script"}
+                    )
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if node.name == "main":
-                    entrypoints.append({"file": rel, "line": node.lineno, "type": "function"})
+                    entrypoints.append(
+                        {"file": rel, "line": node.lineno, "type": "function"}
+                    )
             elif isinstance(node, ast.ClassDef) and node.name == "main":
                 entrypoints.append({"file": rel, "line": node.lineno, "type": "class"})
     return entrypoints
@@ -830,7 +850,9 @@ def _detect_build_system(clone_root: Path) -> tuple[str | None, str | None]:
         return "cargo", "cargo build --release"
     if (clone_root / "pom.xml").is_file():
         return "maven", "mvn package"
-    if (clone_root / "build.gradle").is_file() or (clone_root / "build.gradle.kts").is_file():
+    if (clone_root / "build.gradle").is_file() or (
+        clone_root / "build.gradle.kts"
+    ).is_file():
         return "gradle", "gradle build"
     return None, None
 
@@ -930,7 +952,9 @@ def _read_pyproject(clone_root: Path) -> dict[str, Any] | None:
             result["requires_python"] = requires_python
         dependencies = project.get("dependencies")
         if isinstance(dependencies, list):
-            result["dependencies"] = [str(d) for d in dependencies if isinstance(d, str)]
+            result["dependencies"] = [
+                str(d) for d in dependencies if isinstance(d, str)
+            ]
 
     tool = data.get("tool") or {}
     if isinstance(tool, dict):

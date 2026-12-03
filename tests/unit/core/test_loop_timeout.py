@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from codeguardian.core.orchestrator.cancellation import (
     CancellationToken,
 )
@@ -180,7 +179,7 @@ async def test_cancellation_token_pauses_run(tmp_path: Path) -> None:
             await asyncio.sleep(0.1)
             token.set("test pause")
 
-        _task = asyncio.create_task(cancel_soon())  # noqa: RUF006
+        _task = asyncio.create_task(cancel_soon())
         start = time.monotonic()
         result = await _run_with(
             store,
@@ -192,7 +191,9 @@ async def test_cancellation_token_pauses_run(tmp_path: Path) -> None:
         elapsed = time.monotonic() - start
         assert result.stop_reason == "paused"
         assert elapsed < 1.5, f"cancellation did not fire quickly: {elapsed:.2f}s"
-        rows = store.query("SELECT COUNT(*) AS c FROM checkpoints WHERE run_id = 'run1'")
+        rows = store.query(
+            "SELECT COUNT(*) AS c FROM checkpoints WHERE run_id = 'run1'"
+        )
         assert rows[0]["c"] == 0
     finally:
         store.close()
@@ -227,13 +228,17 @@ async def test_cancellation_before_first_phase(tmp_path: Path) -> None:
 
 class TestSourceDiscipline:
     def test_loop_uses_asyncio_timeout(self) -> None:
-        source = Path("python/codeguardian/core/orchestrator/runtime_wiring.py").read_text()
+        source = Path(
+            "python/codeguardian/core/orchestrator/runtime_wiring.py"
+        ).read_text()
         assert "asyncio.timeout" in source, (
             "runtime_wiring.py must use asyncio.timeout, not asyncio.wait_for"
         )
 
     def test_runtime_wiring_uses_wait_for_cancellation(self) -> None:
-        source = Path("python/codeguardian/core/orchestrator/runtime_wiring.py").read_text()
+        source = Path(
+            "python/codeguardian/core/orchestrator/runtime_wiring.py"
+        ).read_text()
         assert "wait_with_cancellation" in source
 
     def test_loop_reraises_cancelled_error(self) -> None:
@@ -260,7 +265,7 @@ async def test_timeout_and_cancellation_combined(tmp_path: Path) -> None:
             await asyncio.sleep(0.05)
             token.set("cancel before timeout")
 
-        _task = asyncio.create_task(cancel_soon())  # noqa: RUF006
+        _task = asyncio.create_task(cancel_soon())
         start = time.monotonic()
         result = await _run_with(
             store,

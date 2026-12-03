@@ -3,8 +3,9 @@
 This module is the only place in CodeGuardian that opens a SQLite
 connection. Everything that stores structured metadata - run history,
 checkpoints, model call records, blast radius metadata, verifier
-verdicts, consent records, the skills index, cache entries - goes
-through the ``SQLiteStore`` class defined here.
+verdicts, consent records, the skills index, cache entries, activity
+events, pending interrupts, and idempotency keys - goes through the
+``SQLiteStore`` class defined here.
 
 The store is deliberately thin. It opens a connection, applies the
 PRAGMAs that the design specifies, loads the sqlite-vec extension so
@@ -12,12 +13,12 @@ that the vector table in the initial schema can be created, and exposes
 three primitives: ``execute`` for a single parameterized statement,
 ``query`` for a read that returns rows, and ``execute_script`` for a
 multi-statement SQL file. It also exposes the two operations the
-migration runner needs: ``is_migration_applied`` and ``record_migration``.
+migration runner needs: ``is_migration_applied`` and ``record_migration``,
+plus typed read/write helpers for ``activity_events``,
+``pending_interrupts``, and ``idempotency_keys``.
 
 Every SQLite error is translated into a ``CodeGuardianError`` so that
-callers never see a raw ``sqlite3.Error``. This is the first place in the
-pipeline where the Phase 1 error taxonomy is used for real rather than
-exercised by tests.
+callers never see a raw ``sqlite3.Error``.
 
 The store does not own transactions across method calls. SQLite is in
 autocommit mode; a caller that needs atomicity wraps its own writes in
@@ -29,8 +30,10 @@ a long-lived Python-side transaction would block concurrent readers.
 from __future__ import annotations
 
 import contextlib
+import json
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 from types import TracebackType
 from typing import Any
@@ -40,6 +43,11 @@ import sqlite_vec
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 
 __all__ = ["SQLiteStore"]
+
+
+def _now_iso() -> str:
+    """Return the current UTC time as an ISO 8601 string with a Z suffix."""
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 # PRAGMAs applied on every connection. The reasoning for each:
@@ -78,6 +86,62 @@ CREATE TABLE IF NOT EXISTS _schema_migrations (
     version TEXT PRIMARY KEY,
     applied_at TEXT NOT NULL
 )
+"""
+
+_CONTROL_PLANE_DDL = """
+CREATE TABLE IF NOT EXISTS activity_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    event_id INTEGER NOT NULL,
+    slot TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('llm_call', 'tool_call', 'sandbox_exec', 'verifier_pass', 'heartbeat')),
+    summary TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    timestamp TEXT NOT NULL,
+    idempotency_key TEXT,
+    UNIQUE (run_id, event_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_activity_events_cursor
+    ON activity_events (run_id, event_id ASC);
+
+CREATE INDEX IF NOT EXISTS idx_activity_events_kind
+    ON activity_events (run_id, kind, event_id ASC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_activity_events_idem
+    ON activity_events (run_id, idempotency_key)
+    WHERE idempotency_key IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS pending_interrupts (
+    interrupt_id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    slot TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'consent',
+    status TEXT NOT NULL CHECK (status IN ('pending', 'resolved', 'expired', 'cancelled')),
+    reason TEXT NOT NULL DEFAULT '',
+    interrupt_json TEXT NOT NULL,
+    resolution_json TEXT,
+    resolved_by TEXT,
+    created_at TEXT NOT NULL,
+    resolved_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_pending_interrupts_run
+    ON pending_interrupts (run_id, status, created_at ASC);
+
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+    idempotency_key TEXT PRIMARY KEY,
+    operation TEXT NOT NULL,
+    run_id TEXT,
+    request_hash TEXT NOT NULL,
+    action_id TEXT,
+    status TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('accepted', 'completed', 'failed')),
+    response_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_idempotency_keys_run
+    ON idempotency_keys (run_id, created_at DESC);
 """
 
 
@@ -223,11 +287,6 @@ class SQLiteStore:
         """Close the connection. Idempotent."""
         if self._connection is None:
             return
-        # Closing a connection rarely fails. If it does, the process is
-        # exiting or the file is already gone, and there is no recovery
-        # action that a caller could take. Clear the reference so a
-        # subsequent operation reports the store as closed rather than
-        # reusing a broken handle.
         with contextlib.suppress(sqlite3.Error):
             self._connection.close()
         self._connection = None
@@ -308,6 +367,10 @@ class SQLiteStore:
                 f"SQLite script error: {exc}",
             ) from exc
 
+    def ensure_control_plane_tables(self) -> None:
+        """Ensure ``activity_events``, ``pending_interrupts``, and ``idempotency_keys`` exist."""
+        self.execute_script(_CONTROL_PLANE_DDL)
+
     def is_migration_applied(self, version: str) -> bool:
         """Return whether a migration version has been recorded.
 
@@ -341,6 +404,298 @@ class SQLiteStore:
             (version, applied_at),
         )
 
+    # --- Control-plane table helpers (activity_events, pending_interrupts, idempotency_keys) ---
+
+    def write_activity_event(
+        self,
+        *,
+        run_id: str,
+        event_id: int,
+        slot: str,
+        kind: str,
+        summary: str,
+        payload: Mapping[str, Any] | None = None,
+        timestamp: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> dict[str, Any]:
+        """Persist an activity event idempotently and return the stored row dict."""
+        self.ensure_control_plane_tables()
+        if idempotency_key is not None:
+            existing_key = self.query(
+                """
+                SELECT event_id, run_id, slot, kind, summary, payload_json, timestamp, idempotency_key
+                FROM activity_events
+                WHERE run_id = ? AND idempotency_key = ?
+                LIMIT 1
+                """,
+                (run_id, idempotency_key),
+            )
+            if existing_key:
+                return self._activity_row_to_dict(existing_key[0])
+
+        existing_id = self.query(
+            """
+            SELECT event_id, run_id, slot, kind, summary, payload_json, timestamp, idempotency_key
+            FROM activity_events
+            WHERE run_id = ? AND event_id = ?
+            LIMIT 1
+            """,
+            (run_id, event_id),
+        )
+        if existing_id:
+            return self._activity_row_to_dict(existing_id[0])
+
+        ts = timestamp or _now_iso()
+        payload_json = json.dumps(dict(payload or {}), sort_keys=True, default=str)
+        self.execute(
+            """
+            INSERT INTO activity_events (
+                run_id, event_id, slot, kind, summary,
+                payload_json, timestamp, idempotency_key
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run_id,
+                event_id,
+                slot,
+                kind,
+                summary,
+                payload_json,
+                ts,
+                idempotency_key,
+            ),
+        )
+        return {
+            "event_id": event_id,
+            "run_id": run_id,
+            "slot": slot,
+            "kind": kind,
+            "summary": summary,
+            "payload": dict(payload or {}),
+            "timestamp": ts,
+            "idempotency_key": idempotency_key,
+        }
+
+    def read_activity_events(
+        self,
+        run_id: str,
+        *,
+        since_event_id: int = 0,
+        kinds: Collection[str] | None = None,
+        limit: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Read ordered activity events strictly after ``since_event_id``."""
+        self.ensure_control_plane_tables()
+        params: list[Any] = [run_id, since_event_id]
+        clauses = ["run_id = ?", "event_id > ?"]
+        if kinds is not None:
+            kind_list = sorted(set(kinds))
+            if not kind_list:
+                return []
+            placeholders = ", ".join("?" for _ in kind_list)
+            clauses.append(f"kind IN ({placeholders})")
+            params.extend(kind_list)
+
+        sql = (
+            "SELECT event_id, run_id, slot, kind, summary, payload_json, timestamp, idempotency_key "
+            f"FROM activity_events WHERE {' AND '.join(clauses)} "
+            "ORDER BY event_id ASC"
+        )
+        if limit is not None:
+            sql += " LIMIT ?"
+            params.append(limit)
+
+        rows = self.query(sql, params)
+        return [self._activity_row_to_dict(row) for row in rows]
+
+    def write_pending_interrupt(
+        self,
+        *,
+        interrupt_id: str,
+        run_id: str,
+        slot: str,
+        kind: str = "consent",
+        status: str = "pending",
+        reason: str = "",
+        interrupt_payload: Mapping[str, Any],
+        resolution: Mapping[str, Any] | None = None,
+        resolved_by: str | None = None,
+        created_at: str | None = None,
+        resolved_at: str | None = None,
+    ) -> None:
+        """Insert or update a row in ``pending_interrupts``."""
+        self.ensure_control_plane_tables()
+        created = created_at or _now_iso()
+        interrupt_json = json.dumps(
+            dict(interrupt_payload), sort_keys=True, default=str
+        )
+        resolution_json = (
+            json.dumps(dict(resolution), sort_keys=True, default=str)
+            if resolution is not None
+            else None
+        )
+        self.execute(
+            """
+            INSERT INTO pending_interrupts (
+                interrupt_id, run_id, slot, kind, status, reason,
+                interrupt_json, resolution_json, resolved_by, created_at, resolved_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(interrupt_id) DO UPDATE SET
+                status = excluded.status,
+                reason = excluded.reason,
+                interrupt_json = excluded.interrupt_json,
+                resolution_json = COALESCE(excluded.resolution_json, pending_interrupts.resolution_json),
+                resolved_by = COALESCE(excluded.resolved_by, pending_interrupts.resolved_by),
+                resolved_at = COALESCE(excluded.resolved_at, pending_interrupts.resolved_at)
+            """,
+            (
+                interrupt_id,
+                run_id,
+                slot,
+                kind,
+                status,
+                reason,
+                interrupt_json,
+                resolution_json,
+                resolved_by,
+                created,
+                resolved_at,
+            ),
+        )
+
+    def read_pending_interrupt(
+        self,
+        run_id: str,
+        *,
+        status: str | None = "pending",
+    ) -> dict[str, Any] | None:
+        """Return the latest interrupt row for ``run_id`` matching ``status`` (or any if None)."""
+        self.ensure_control_plane_tables()
+        if status is not None:
+            rows = self.query(
+                """
+                SELECT * FROM pending_interrupts
+                WHERE run_id = ? AND status = ?
+                ORDER BY created_at DESC
+                LIMIT 1
+                """,
+                (run_id, status),
+            )
+        else:
+            rows = self.query(
+                """
+                SELECT * FROM pending_interrupts
+                WHERE run_id = ?
+                ORDER BY created_at DESC
+                LIMIT 1
+                """,
+                (run_id,),
+            )
+        if not rows:
+            return None
+        return self._interrupt_row_to_dict(rows[0])
+
+    def write_idempotency_key(
+        self,
+        *,
+        idempotency_key: str,
+        operation: str,
+        request_hash: str,
+        response: Mapping[str, Any],
+        run_id: str | None = None,
+        action_id: str | None = None,
+        status: str = "completed",
+        created_at: str | None = None,
+    ) -> None:
+        """Persist an idempotency record into ``idempotency_keys``."""
+        self.ensure_control_plane_tables()
+        ts = created_at or _now_iso()
+        response_json = json.dumps(dict(response), sort_keys=True, default=str)
+        self.execute(
+            """
+            INSERT OR IGNORE INTO idempotency_keys (
+                idempotency_key, operation, run_id, request_hash,
+                action_id, status, response_json, created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                idempotency_key,
+                operation,
+                run_id,
+                request_hash,
+                action_id,
+                status,
+                response_json,
+                ts,
+            ),
+        )
+
+    def read_idempotency_key(self, idempotency_key: str) -> dict[str, Any] | None:
+        """Look up a persisted idempotency record by key."""
+        self.ensure_control_plane_tables()
+        rows = self.query(
+            """
+            SELECT idempotency_key, operation, run_id, request_hash,
+                   action_id, status, response_json, created_at
+            FROM idempotency_keys
+            WHERE idempotency_key = ?
+            LIMIT 1
+            """,
+            (idempotency_key,),
+        )
+        if not rows:
+            return None
+        row = rows[0]
+        return {
+            "idempotency_key": str(row["idempotency_key"]),
+            "operation": str(row["operation"]),
+            "run_id": str(row["run_id"]) if row["run_id"] is not None else None,
+            "request_hash": str(row["request_hash"]),
+            "action_id": str(row["action_id"])
+            if row["action_id"] is not None
+            else None,
+            "status": str(row["status"]),
+            "response": json.loads(str(row["response_json"])),
+            "created_at": str(row["created_at"]),
+        }
+
+    @staticmethod
+    def _activity_row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "event_id": int(row["event_id"]),
+            "run_id": str(row["run_id"]),
+            "slot": str(row["slot"]),
+            "kind": str(row["kind"]),
+            "summary": str(row["summary"]),
+            "payload": json.loads(str(row["payload_json"])),
+            "timestamp": str(row["timestamp"]),
+            "idempotency_key": row["idempotency_key"],
+        }
+
+    @staticmethod
+    def _interrupt_row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
+        raw_res = row["resolution_json"]
+        return {
+            "interrupt_id": str(row["interrupt_id"]),
+            "run_id": str(row["run_id"]),
+            "slot": str(row["slot"]),
+            "kind": str(row["kind"]),
+            "status": str(row["status"]),
+            "reason": str(row["reason"]),
+            "interrupt": json.loads(str(row["interrupt_json"])),
+            "resolution": json.loads(str(raw_res)) if raw_res is not None else None,
+            "resolved_by": str(row["resolved_by"])
+            if row["resolved_by"] is not None
+            else None,
+            "created_at": str(row["created_at"]),
+            "resolved_at": str(row["resolved_at"])
+            if row["resolved_at"] is not None
+            else None,
+        }
+
     def __enter__(self) -> SQLiteStore:
         """Open the store and return it for use in a with-block."""
         self.open()
@@ -356,20 +711,7 @@ class SQLiteStore:
         self.close()
 
     def _load_sqlite_vec(self) -> None:
-        """Load the sqlite-vec extension onto the open connection.
-
-        The extension is required because the initial migration creates
-        a ``vec0`` virtual table. If Python's sqlite3 was built without
-        ``SQLITE_OMIT_LOAD_EXTENSION`` undefined, the ``enable_load_extension``
-        method is absent and calling it raises AttributeError. If the
-        extension itself is missing or fails to load, SQLite raises
-        OperationalError or NotSupportedError.
-
-        Raises:
-            CodeGuardianError: With code SYS_NOT_IMPLEMENTED when the
-                extension cannot be loaded. The message names the two
-                possible causes so the user knows which to investigate.
-        """
+        """Load the sqlite-vec extension onto the open connection."""
         connection = self.connection
         try:
             connection.enable_load_extension(True)
@@ -389,26 +731,11 @@ class SQLiteStore:
                 details={"db_path": str(self._db_path)},
             ) from exc
         finally:
-            # Disable further extension loading. No caller in CodeGuardian
-            # should load arbitrary shared libraries onto this connection.
             with contextlib.suppress(AttributeError, sqlite3.Error):
                 connection.enable_load_extension(False)
 
     def _apply_pragmas(self) -> None:
-        """Apply the PRAGMAs that configure the connection for WAL mode.
-
-        The journal mode is verified after being set. Some filesystems,
-        notably network mounts and certain Windows filesystems, silently
-        refuse WAL and fall back to the rollback journal. The design
-        calls for a fall back to DELETE mode in that case rather than a
-        hard failure, because the tool is still usable; the user simply
-        loses the concurrent-read property.
-
-        Raises:
-            CodeGuardianError: With code SYS_INTERNAL if a PRAGMA fails
-                for a reason other than unsupported WAL. The failing
-                PRAGMA appears in the error message.
-        """
+        """Apply the PRAGMAs that configure the connection for WAL mode."""
         for pragma in _PRAGMAS:
             try:
                 self.connection.execute(pragma)
@@ -419,10 +746,6 @@ class SQLiteStore:
                     details={"db_path": str(self._db_path)},
                 ) from exc
 
-        # Verify WAL actually took effect. SQLite accepts the statement
-        # unconditionally but returns the mode it settled on. If the
-        # filesystem does not support shared memory, the returned mode
-        # is the previous one.
         try:
             row = self.connection.execute("PRAGMA journal_mode").fetchone()
         except sqlite3.Error as exc:

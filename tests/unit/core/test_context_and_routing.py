@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-
 from codeguardian.core.agents.context_budget import (
     BudgetSignal,
     ContextBudget,
@@ -172,7 +171,9 @@ class TestResolveTargetTier:
         assert _resolve_target_tier("recon", None, (), "ok") == "cheap"
 
     def test_blast_override_block_on_contract_verifier(self) -> None:
-        assert _resolve_target_tier("contract_verifier", "block", (), "ok") == "frontier"
+        assert (
+            _resolve_target_tier("contract_verifier", "block", (), "ok") == "frontier"
+        )
 
     def test_blast_override_proceed_on_writer(self) -> None:
         assert _resolve_target_tier("writer", "proceed", (), "ok") == "standard"
@@ -184,10 +185,15 @@ class TestResolveTargetTier:
         assert _resolve_target_tier("writer", "unknown", (), "ok") == "frontier"
 
     def test_escalation_raises_writer(self) -> None:
-        assert _resolve_target_tier("writer", None, ("schema_violation",), "ok") == "apex"
+        assert (
+            _resolve_target_tier("writer", None, ("schema_violation",), "ok") == "apex"
+        )
 
     def test_escalation_ignores_untriggered_signal(self) -> None:
-        assert _resolve_target_tier("writer", None, ("unknown_signal",), "ok") == "frontier"
+        assert (
+            _resolve_target_tier("writer", None, ("unknown_signal",), "ok")
+            == "frontier"
+        )
 
     def test_downgrade_pressure(self) -> None:
         assert _resolve_target_tier("writer", None, (), "downgrade") == "standard"
@@ -252,7 +258,10 @@ class TestBlastBandBeatsBudget:
         assert _resolve_target_tier("writer", "block", (), "downgrade") == "frontier"
 
     def test_contract_verifier_block_downgrade_stays_frontier(self) -> None:
-        assert _resolve_target_tier("contract_verifier", "block", (), "downgrade") == "frontier"
+        assert (
+            _resolve_target_tier("contract_verifier", "block", (), "downgrade")
+            == "frontier"
+        )
 
     def test_non_override_role_downgrades_normally(self) -> None:
         assert _resolve_target_tier("writer", None, (), "downgrade") == "standard"

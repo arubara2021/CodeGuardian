@@ -79,7 +79,9 @@ async def test_all_eleven_required_fields_present(
         assert field_name in result.artifact, field_name
 
 
-async def test_languages_section_reflects_python_files(clone_root: Path, tmp_path: Path) -> None:
+async def test_languages_section_reflects_python_files(
+    clone_root: Path, tmp_path: Path
+) -> None:
     agent = ReconAgent()
     result = await agent.run(
         ReconInput(
@@ -97,7 +99,9 @@ async def test_languages_section_reflects_python_files(clone_root: Path, tmp_pat
     assert languages[0]["tier"] == "high"
 
 
-async def test_dependency_graph_contains_import_edge(clone_root: Path, tmp_path: Path) -> None:
+async def test_dependency_graph_contains_import_edge(
+    clone_root: Path, tmp_path: Path
+) -> None:
     agent = ReconAgent()
     result = await agent.run(
         ReconInput(
@@ -110,11 +114,14 @@ async def test_dependency_graph_contains_import_edge(clone_root: Path, tmp_path:
     )
     edges = result.artifact["dependency_graph"]["edges"]
     assert any(
-        e["from"] == "b.py" and e["to"] == "a.py" and e["kind"] == "import" for e in edges
+        e["from"] == "b.py" and e["to"] == "a.py" and e["kind"] == "import"
+        for e in edges
     ), edges
 
 
-async def test_hierarchical_index_lists_declarations(clone_root: Path, tmp_path: Path) -> None:
+async def test_hierarchical_index_lists_declarations(
+    clone_root: Path, tmp_path: Path
+) -> None:
     agent = ReconAgent()
     result = await agent.run(
         ReconInput(
@@ -268,7 +275,9 @@ class TestRepoMap:
             assert "token_cost" in entry
             assert "total_file_tokens" in entry
 
-    async def test_repo_map_respects_token_budget(self, clone_root: Path, tmp_path: Path) -> None:
+    async def test_repo_map_respects_token_budget(
+        self, clone_root: Path, tmp_path: Path
+    ) -> None:
         result = await ReconAgent().run(
             ReconInput(
                 repo_url="u",
@@ -288,7 +297,9 @@ class TestRepoMap:
     async def test_repo_map_target_file_scores_higher(self, tmp_path: Path) -> None:
         root = tmp_path / "repo"
         root.mkdir()
-        (root / "target.py").write_text("def helper():\n    return 1\n", encoding="utf-8")
+        (root / "target.py").write_text(
+            "def helper():\n    return 1\n", encoding="utf-8"
+        )
         (root / "a.py").write_text("from target import helper\n", encoding="utf-8")
         (root / "b.py").write_text("from target import helper\n", encoding="utf-8")
         result = await ReconAgent().run(
@@ -357,7 +368,9 @@ class TestMultiLanguageImports:
             )
         )
         edges = result.artifact["dependency_graph"]["edges"]
-        assert any(e["from"] == "Bar.java" and e["to"] == "Foo.java" for e in edges), edges
+        assert any(e["from"] == "Bar.java" and e["to"] == "Foo.java" for e in edges), (
+            edges
+        )
 
     async def test_mixed_repo_has_both_edges(self, tmp_path: Path) -> None:
         root = tmp_path / "repo"

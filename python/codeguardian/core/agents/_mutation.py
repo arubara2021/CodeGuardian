@@ -126,7 +126,9 @@ def generate_mutations(
             mutated_source = ast.unparse(mutated_tree)
         except Exception:
             continue
-        mutations.append(Mutation(description=description, mutated_source=mutated_source))
+        mutations.append(
+            Mutation(description=description, mutated_source=mutated_source)
+        )
 
     return mutations
 
@@ -200,19 +202,25 @@ def _collect_candidates(func: ast.AST) -> list[tuple[int, object, str]]:
                 def _mutate_bool(n: ast.Constant, value: bool = swapped) -> None:
                     n.value = value
 
-                candidates.append((index, _mutate_bool, f"bool {node.value} -> {swapped}"))
+                candidates.append(
+                    (index, _mutate_bool, f"bool {node.value} -> {swapped}")
+                )
             elif isinstance(node.value, int) and not isinstance(node.value, bool):
                 swapped_int = node.value + 1
 
                 def _mutate_int(n: ast.Constant, value: int = swapped_int) -> None:
                     n.value = value
 
-                candidates.append((index, _mutate_int, f"int {node.value} -> {swapped_int}"))
+                candidates.append(
+                    (index, _mutate_int, f"int {node.value} -> {swapped_int}")
+                )
         elif isinstance(node, ast.Return) and node.value is not None:
 
             def _mutate_return(n: ast.Return) -> None:
                 n.value = ast.Constant(value=None)
 
-            candidates.append((index, _mutate_return, "return value replaced with None"))
+            candidates.append(
+                (index, _mutate_return, "return value replaced with None")
+            )
 
     return candidates

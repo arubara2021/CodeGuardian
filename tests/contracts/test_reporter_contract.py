@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.plugins import PluginRegistry
 
 _REPORTER_NAMES = ("sarif",)
@@ -27,7 +26,9 @@ def registry() -> PluginRegistry:
 
 
 @pytest.mark.parametrize("reporter_name", _REPORTER_NAMES)
-def test_report_returns_non_empty_string(registry: PluginRegistry, reporter_name: str) -> None:
+def test_report_returns_non_empty_string(
+    registry: PluginRegistry, reporter_name: str
+) -> None:
     barrier = registry.get_reporter(reporter_name)
     output = barrier.call("report", _MockRunEmpty())
     assert isinstance(output, str)
@@ -46,7 +47,9 @@ def test_sarif_report_is_valid_sarif_210(registry: PluginRegistry, tmp_path) -> 
                         "risk": "warning",
                     }
                 ],
-                "coverage_gaps": [{"caller": "src/z.py:h", "reason": "no test covers this path"}],
+                "coverage_gaps": [
+                    {"caller": "src/z.py:h", "reason": "no test covers this path"}
+                ],
             }
         )
     )

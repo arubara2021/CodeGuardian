@@ -9,7 +9,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.orchestrator.checkpoint_supervisor import CheckpointSupervisor
 from codeguardian.core.orchestrator.checkpointing import read_checkpoint
@@ -60,7 +59,9 @@ class StubAgent:
     async def run(self, input: Any) -> Any:
         self.call_count += 1
         if self.fail_after is not None and self.call_count > self.fail_after:
-            raise CodeGuardianError(ErrorCode.SYS_INTERNAL, f"{self.name} stubbed failure")
+            raise CodeGuardianError(
+                ErrorCode.SYS_INTERNAL, f"{self.name} stubbed failure"
+            )
         return _STUB_OUTPUTS.get(self.name, f"{self.name}_output")
 
 
@@ -244,8 +245,12 @@ class TestLoopWalksLegacyGraph:
                 clone_root=Path("/tmp"),
                 side_effect_slots=frozenset(),
             )
-            phase_entries = [e for e in audit_writer.entries if "attenuation" not in e["result"]]
-            attenuation_entries = [e for e in audit_writer.entries if "attenuation" in e["result"]]
+            phase_entries = [
+                e for e in audit_writer.entries if "attenuation" not in e["result"]
+            ]
+            attenuation_entries = [
+                e for e in audit_writer.entries if "attenuation" in e["result"]
+            ]
             assert len(phase_entries) == 10
             assert len(attenuation_entries) == 7
             assert len(audit_writer.entries) == 17
@@ -289,7 +294,9 @@ class TestLoopFailureAndResume:
                 ("blast", frozenset({"deterministic", "graph-query"})),
             ]:
                 agent = StubAgent(name, fail_after=0 if name == "blast" else None)
-                registry.register(AgentSpec(name=name, agent=agent, capability_tags=tags))
+                registry.register(
+                    AgentSpec(name=name, agent=agent, capability_tags=tags)
+                )
             graph = PhaseGraph(
                 name="small",
                 entry="recon",
@@ -328,7 +335,9 @@ class TestLoopFailureAndResume:
             store.close()
 
     @pytest.mark.asyncio
-    async def test_resume_after_checkpoint_reaches_completion(self, tmp_path: Path) -> None:
+    async def test_resume_after_checkpoint_reaches_completion(
+        self, tmp_path: Path
+    ) -> None:
         store = open_store(tmp_path)
         try:
             insert_run_row(store, "r1")
@@ -415,7 +424,11 @@ class TestCheckpointSupervisor:
         store = open_store(tmp_path)
         try:
             insert_run_row(store, "stale_run")
-            old = (datetime.now(UTC) - timedelta(hours=2)).isoformat().replace("+00:00", "Z")
+            old = (
+                (datetime.now(UTC) - timedelta(hours=2))
+                .isoformat()
+                .replace("+00:00", "Z")
+            )
             store.execute(
                 "INSERT INTO checkpoints "
                 "(checkpoint_id, run_id, phase, state_json, created_at, heartbeat_at) "

@@ -132,7 +132,9 @@ def _violations_to_sarif(blast: dict[str, Any]) -> list[dict[str, Any]]:
                 "ruleId": "contract-violation",
                 "level": level,
                 "message": {"text": str(assumption)},
-                "locations": [{"physicalLocation": {"artifactLocation": {"uri": str(caller)}}}],
+                "locations": [
+                    {"physicalLocation": {"artifactLocation": {"uri": str(caller)}}}
+                ],
                 "properties": {"risk": str(risk)},
             }
         )
@@ -154,7 +156,9 @@ def _coverage_gaps_to_sarif(blast: dict[str, Any]) -> list[dict[str, Any]]:
                 "ruleId": "coverage-gap",
                 "level": "note",
                 "message": {"text": str(reason)},
-                "locations": [{"physicalLocation": {"artifactLocation": {"uri": str(caller)}}}],
+                "locations": [
+                    {"physicalLocation": {"artifactLocation": {"uri": str(caller)}}}
+                ],
             }
         )
     return results

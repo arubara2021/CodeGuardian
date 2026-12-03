@@ -10,7 +10,6 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-
 from codeguardian.core.agents._loop import (
     GenerationResult,
     LoopOutcome,
@@ -45,14 +44,18 @@ class TestPassOnFirstAttempt:
     def test_passes_without_feedback(self) -> None:
         feedback_received: list[VerificationResult | None] = []
 
-        async def generate(feedback: VerificationResult | None) -> GenerationResult[str]:
+        async def generate(
+            feedback: VerificationResult | None,
+        ) -> GenerationResult[str]:
             feedback_received.append(feedback)
             return GenerationResult(payload="good", attempt=1)
 
         async def verify(gen: GenerationResult[str]) -> VerificationResult:
             return VerificationResult(all_pass=True)
 
-        outcome = _run(VerifierLoop(max_attempts=2).run(generate=generate, verify=verify))
+        outcome = _run(
+            VerifierLoop(max_attempts=2).run(generate=generate, verify=verify)
+        )
         assert isinstance(outcome, LoopOutcome)
         assert outcome.passed is True
         assert outcome.attempts == 1
@@ -68,7 +71,9 @@ class TestRetryOnFailure:
     def test_retries_with_feedback_then_passes(self) -> None:
         feedback_received: list[VerificationResult | None] = []
 
-        async def generate(feedback: VerificationResult | None) -> GenerationResult[str]:
+        async def generate(
+            feedback: VerificationResult | None,
+        ) -> GenerationResult[str]:
             feedback_received.append(feedback)
             payload = "bad" if feedback is None else "fixed"
             return GenerationResult(payload=payload, attempt=len(feedback_received))
@@ -82,7 +87,9 @@ class TestRetryOnFailure:
                 )
             return VerificationResult(all_pass=True)
 
-        outcome = _run(VerifierLoop(max_attempts=2).run(generate=generate, verify=verify))
+        outcome = _run(
+            VerifierLoop(max_attempts=2).run(generate=generate, verify=verify)
+        )
         assert outcome.passed is True
         assert outcome.attempts == 2
         assert outcome.final_generation is not None
@@ -96,7 +103,9 @@ class TestHaltOnRefusal:
     def test_refusal_halts_immediately(self) -> None:
         verify_calls: list[GenerationResult[str]] = []
 
-        async def generate(feedback: VerificationResult | None) -> GenerationResult[str]:
+        async def generate(
+            feedback: VerificationResult | None,
+        ) -> GenerationResult[str]:
             return GenerationResult(
                 payload="",
                 attempt=1,
@@ -108,7 +117,9 @@ class TestHaltOnRefusal:
             verify_calls.append(gen)
             return VerificationResult(all_pass=True)
 
-        outcome = _run(VerifierLoop(max_attempts=3).run(generate=generate, verify=verify))
+        outcome = _run(
+            VerifierLoop(max_attempts=3).run(generate=generate, verify=verify)
+        )
         assert outcome.passed is False
         assert outcome.attempts == 1
         assert verify_calls == []
@@ -121,7 +132,9 @@ class TestHaltOnExhaustion:
     def test_halts_after_max_attempts(self) -> None:
         generate_calls: list[int] = []
 
-        async def generate(feedback: VerificationResult | None) -> GenerationResult[str]:
+        async def generate(
+            feedback: VerificationResult | None,
+        ) -> GenerationResult[str]:
             generate_calls.append(len(generate_calls) + 1)
             return GenerationResult(
                 payload=f"attempt-{len(generate_calls)}",
@@ -131,7 +144,9 @@ class TestHaltOnExhaustion:
         async def verify(gen: GenerationResult[str]) -> VerificationResult:
             return VerificationResult(all_pass=False, failure_summary="always fails")
 
-        outcome = _run(VerifierLoop(max_attempts=3).run(generate=generate, verify=verify))
+        outcome = _run(
+            VerifierLoop(max_attempts=3).run(generate=generate, verify=verify)
+        )
         assert outcome.passed is False
         assert outcome.attempts == 3
         assert len(outcome.verifications) == 3
@@ -145,7 +160,9 @@ class TestAttemptObserver:
     def test_observer_fires_per_verification(self) -> None:
         observed: list[tuple[int, str, bool]] = []
 
-        async def generate(feedback: VerificationResult | None) -> GenerationResult[str]:
+        async def generate(
+            feedback: VerificationResult | None,
+        ) -> GenerationResult[str]:
             return GenerationResult(payload="x", attempt=1)
 
         async def verify(gen: GenerationResult[str]) -> VerificationResult:
@@ -168,7 +185,9 @@ class TestAttemptObserver:
     def test_observer_does_not_fire_on_refusal(self) -> None:
         observed: list[int] = []
 
-        async def generate(feedback: VerificationResult | None) -> GenerationResult[str]:
+        async def generate(
+            feedback: VerificationResult | None,
+        ) -> GenerationResult[str]:
             return GenerationResult(payload="", attempt=1, is_refusal=True)
 
         async def verify(gen: GenerationResult[str]) -> VerificationResult:
@@ -193,7 +212,9 @@ class TestFeedbackPropagation:
     def test_generator_sees_latest_failure(self) -> None:
         received: list[VerificationResult | None] = []
 
-        async def generate(feedback: VerificationResult | None) -> GenerationResult[str]:
+        async def generate(
+            feedback: VerificationResult | None,
+        ) -> GenerationResult[str]:
             received.append(feedback)
             return GenerationResult(payload="x", attempt=len(received))
 

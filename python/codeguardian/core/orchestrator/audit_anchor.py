@@ -169,7 +169,9 @@ class FileAnchor:
         signature = _hmac_sha256(self._key, _canonical_json(payload))
         record = {**payload, "hmac": signature}
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        fd, temp_name = tempfile.mkstemp(prefix=".cg-anchor-", dir=str(self._path.parent))
+        fd, temp_name = tempfile.mkstemp(
+            prefix=".cg-anchor-", dir=str(self._path.parent)
+        )
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 json.dump(record, handle, sort_keys=True)
@@ -236,8 +238,12 @@ class RFC3161Anchor:
         openssl: str = _DEFAULT_OPENSSL,
     ) -> None:
         self._chain_path = Path(chain_path)
-        self._head_path = self._chain_path.with_suffix(self._chain_path.suffix + ".head")
-        self._token_path = self._chain_path.with_suffix(self._chain_path.suffix + ".tsr")
+        self._head_path = self._chain_path.with_suffix(
+            self._chain_path.suffix + ".head"
+        )
+        self._token_path = self._chain_path.with_suffix(
+            self._chain_path.suffix + ".tsr"
+        )
         self._tsa_url = tsa_url
         self._openssl = openssl
         if shutil.which(openssl) is None:

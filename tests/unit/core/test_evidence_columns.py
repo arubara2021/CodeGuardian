@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from codeguardian.core.agents._store_context import active_store
 from codeguardian.core.agents.telemetry import (
     DecisionLogEntry,
@@ -114,7 +113,9 @@ class TestColumnRoundTrip:
     def test_columns_null_when_not_provided(self, tmp_path: Path) -> None:
         store = open_store(tmp_path)
         try:
-            call_id = record_call(store, role="writer", run_id="run1", outcome="success")
+            call_id = record_call(
+                store, role="writer", run_id="run1", outcome="success"
+            )
             row = fetch_row(store, call_id)
             assert row["tool_chain"] is None
             assert row["decision_log"] is None
@@ -248,7 +249,9 @@ class TestVerifierEvidence:
         finally:
             store.close()
 
-    def test_verifier_fail_row_has_verdict_reason_not_category(self, tmp_path: Path) -> None:
+    def test_verifier_fail_row_has_verdict_reason_not_category(
+        self, tmp_path: Path
+    ) -> None:
         store = open_store(tmp_path)
         try:
             call_id = record_call(
@@ -440,7 +443,9 @@ class TestLoopPopulatesColdTier:
             assert rows[0]["outcome"] == "success"
             assert rows[0]["decision_log"] is not None
             decoded = json.loads(rows[0]["decision_log"])
-            assert any(entry.get("step") == "capability_attenuation" for entry in decoded)
+            assert any(
+                entry.get("step") == "capability_attenuation" for entry in decoded
+            )
         finally:
             store.close()
 
@@ -505,11 +510,15 @@ class TestLoopPopulatesColdTier:
                 wiring=wiring,
                 observer=observer,
             )
-            rows = store.query("SELECT decision_log FROM agent_calls WHERE run_id = 'run1'")
+            rows = store.query(
+                "SELECT decision_log FROM agent_calls WHERE run_id = 'run1'"
+            )
             assert len(rows) == 1
             decoded = json.loads(rows[0]["decision_log"])
             tools = [
-                entry.get("tool") for entry in decoded if entry.get("step") == "tool_call_failed"
+                entry.get("tool")
+                for entry in decoded
+                if entry.get("step") == "tool_call_failed"
             ]
             assert "obs_probe" in tools
         finally:

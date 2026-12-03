@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from codeguardian.core.orchestrator.checkpoint_supervisor import (
     CheckpointSupervisor,
 )
@@ -70,7 +69,9 @@ def _open_store(tmp_path: Path) -> SQLiteStore:
 
 class TestSourceDiscipline:
     def test_runtime_wiring_imports_modules(self) -> None:
-        source = Path("python/codeguardian/core/orchestrator/runtime_wiring.py").read_text()
+        source = Path(
+            "python/codeguardian/core/orchestrator/runtime_wiring.py"
+        ).read_text()
         for module in _WIRING_MODULES:
             assert module in source, f"runtime_wiring.py does not reference {module}"
 
@@ -234,7 +235,9 @@ async def test_wiring_none_preserves_old_behaviour(tmp_path: Path) -> None:
             wiring=None,
         )
         assert result.stop_reason == "completed"
-        rows = store.query("SELECT COUNT(*) AS c FROM agent_calls WHERE run_id = 'run1'")
+        rows = store.query(
+            "SELECT COUNT(*) AS c FROM agent_calls WHERE run_id = 'run1'"
+        )
         assert rows[0]["c"] == 0
     finally:
         store.close()
@@ -273,7 +276,9 @@ async def test_default_wiring_writes_cold_tier(tmp_path: Path) -> None:
             side_effect_slots=frozenset(),
         )
         assert result.stop_reason == "completed"
-        rows = store.query("SELECT role, outcome FROM agent_calls WHERE run_id = 'run1'")
+        rows = store.query(
+            "SELECT role, outcome FROM agent_calls WHERE run_id = 'run1'"
+        )
         assert len(rows) == 1
         assert rows[0]["role"] == "a"
         assert rows[0]["outcome"] == "success"

@@ -68,21 +68,23 @@ FailureCategory = Literal[
 ]
 
 
-_FAILURE_CATEGORY_BY_CODE: MappingProxyType[ErrorCode, FailureCategory] = MappingProxyType(
-    {
-        ErrorCode.PLUGIN_TIMEOUT: "timeout",
-        ErrorCode.SANDBOX_TIMEOUT: "timeout",
-        ErrorCode.NET_TIMEOUT: "timeout",
-        ErrorCode.MCP_TOOL_TIMEOUT: "timeout",
-        ErrorCode.MODEL_UNAVAILABLE: "model_unavailable",
-        ErrorCode.MODEL_RATE_LIMITED: "model_unavailable",
-        ErrorCode.MODEL_AUTH_FAILED: "model_unavailable",
-        ErrorCode.PROVIDER_UNAVAILABLE: "model_unavailable",
-        ErrorCode.MODEL_CONTEXT_EXCEEDED: "context_overflow",
-        ErrorCode.FILE_NOT_FOUND: "localization",
-        ErrorCode.REPO_NOT_FOUND: "localization",
-        ErrorCode.MCP_TOOL_NOT_FOUND: "localization",
-    }
+_FAILURE_CATEGORY_BY_CODE: MappingProxyType[ErrorCode, FailureCategory] = (
+    MappingProxyType(
+        {
+            ErrorCode.PLUGIN_TIMEOUT: "timeout",
+            ErrorCode.SANDBOX_TIMEOUT: "timeout",
+            ErrorCode.NET_TIMEOUT: "timeout",
+            ErrorCode.MCP_TOOL_TIMEOUT: "timeout",
+            ErrorCode.MODEL_UNAVAILABLE: "model_unavailable",
+            ErrorCode.MODEL_RATE_LIMITED: "model_unavailable",
+            ErrorCode.MODEL_AUTH_FAILED: "model_unavailable",
+            ErrorCode.PROVIDER_UNAVAILABLE: "model_unavailable",
+            ErrorCode.MODEL_CONTEXT_EXCEEDED: "context_overflow",
+            ErrorCode.FILE_NOT_FOUND: "localization",
+            ErrorCode.REPO_NOT_FOUND: "localization",
+            ErrorCode.MCP_TOOL_NOT_FOUND: "localization",
+        }
+    )
 )
 
 

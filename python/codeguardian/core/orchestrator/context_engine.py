@@ -139,9 +139,7 @@ def _default_summarizer(
     cpg_bytes = getattr(output, "cpg_bytes", None)
     artifact = getattr(output, "artifact", None)
     if isinstance(cpg_bytes, (bytes, bytearray)) and isinstance(artifact, dict):
-        summary = (
-            f"recon: {len(artifact.get('languages', []))} languages, {len(cpg_bytes)} bytes CPG"
-        )
+        summary = f"recon: {len(artifact.get('languages', []))} languages, {len(cpg_bytes)} bytes CPG"
         return (summary, {"artifact_keys": sorted(artifact.keys())})
 
     # BlastResult: score + recommendation
@@ -193,7 +191,9 @@ def _default_summarizer(
     if verdict is not None:
         value = getattr(verdict, "verdict", None)
         reason = getattr(output, "verdict_reason", None)
-        summary = f"{slot_name}: verdict={value}" + (f", reason={reason}" if reason else "")
+        summary = f"{slot_name}: verdict={value}" + (
+            f", reason={reason}" if reason else ""
+        )
         return (summary, {"verdict": value, "reason": reason})
 
     # SkillCuratorResult: proposal presence

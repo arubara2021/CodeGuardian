@@ -351,7 +351,9 @@ def apply_forgetting_curve(
     )
     for row in rows:
         try:
-            last_seen = datetime.fromisoformat(str(row["last_seen"]).replace("Z", "+00:00"))
+            last_seen = datetime.fromisoformat(
+                str(row["last_seen"]).replace("Z", "+00:00")
+            )
         except ValueError:
             continue
         age_days = max((now - last_seen).days, 0)

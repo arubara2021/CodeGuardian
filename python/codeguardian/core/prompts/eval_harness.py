@@ -41,7 +41,9 @@ __all__ = [
     "run_golden",
 ]
 
-_VERIFIER_ROLES = frozenset({"correctness_verifier", "security_verifier", "contract_verifier"})
+_VERIFIER_ROLES = frozenset(
+    {"correctness_verifier", "security_verifier", "contract_verifier"}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,7 +250,9 @@ async def run_golden(
                 case.expected_verdict,
                 actual_verdict,
                 passed,
-                None if passed else f"expected {case.expected_verdict}, got {actual_verdict}",
+                None
+                if passed
+                else f"expected {case.expected_verdict}, got {actual_verdict}",
             )
         )
 

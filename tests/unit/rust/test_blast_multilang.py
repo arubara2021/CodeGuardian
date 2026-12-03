@@ -42,7 +42,6 @@ The suite is skipped entirely when the native extension is not built.
 from __future__ import annotations
 
 import pytest
-
 from codeguardian.core.bridges import pyo3_bridge
 
 pytestmark = pytest.mark.skipif(
@@ -131,7 +130,9 @@ SAME_FILE_WORKING = [
     "language,suffix,source,target_qualified_name,expected_caller",
     SAME_FILE_WORKING,
 )
-def test_same_file_call_resolves(language, suffix, source, target_qualified_name, expected_caller):
+def test_same_file_call_resolves(
+    language, suffix, source, target_qualified_name, expected_caller
+):
     data = _build([(f"main{suffix}", language, source)])
     result = _native().compute_blast(data, f"main{suffix}", target_qualified_name)
     caller_names = {c["qualified_name"] for c in result["direct_callers"]}
@@ -283,7 +284,9 @@ CROSS_FILE_KNOWN_GAP = [
     "language,suffix,defs_source,use_source,target_qualified_name",
     CROSS_FILE_KNOWN_GAP,
 )
-def test_cross_file_call_resolves(language, suffix, defs_source, use_source, target_qualified_name):
+def test_cross_file_call_resolves(
+    language, suffix, defs_source, use_source, target_qualified_name
+):
     sources = [
         (f"defs{suffix}", language, defs_source),
         (f"use{suffix}", language, use_source),
@@ -348,7 +351,9 @@ LONE_FUNCTION_WORKING = [
     "language,suffix,source,target_qualified_name",
     LONE_FUNCTION_WORKING,
 )
-def test_lone_function_has_zero_callers(language, suffix, source, target_qualified_name):
+def test_lone_function_has_zero_callers(
+    language, suffix, source, target_qualified_name
+):
     data = _build([(f"main{suffix}", language, source)])
     result = _native().compute_blast(data, f"main{suffix}", target_qualified_name)
     assert result["direct_callers"] == []
@@ -386,7 +391,9 @@ LONE_FUNCTION_KNOWN_GAP = [
     "language,suffix,source,target_qualified_name",
     LONE_FUNCTION_KNOWN_GAP,
 )
-def test_lone_function_has_zero_callers_c_family(language, suffix, source, target_qualified_name):
+def test_lone_function_has_zero_callers_c_family(
+    language, suffix, source, target_qualified_name
+):
     data = _build([(f"main{suffix}", language, source)])
     result = _native().compute_blast(data, f"main{suffix}", target_qualified_name)
     assert result["direct_callers"] == []

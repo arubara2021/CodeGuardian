@@ -148,7 +148,9 @@ class CodeAnalysisPlugin:
     def _dead_code(self, path: Path, notes: list[str]) -> list[dict[str, Any]]:
         language = _LANGUAGE_BY_SUFFIX.get(path.suffix)
         if language is None:
-            notes.append(f"dead-code analysis does not support extension {path.suffix or '<none>'}")
+            notes.append(
+                f"dead-code analysis does not support extension {path.suffix or '<none>'}"
+            )
             return []
         if language != "python":
             notes.append(f"dead-code analysis is Python-only; {language} not supported")

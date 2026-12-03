@@ -12,7 +12,6 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
-
 from codeguardian.core.plugins import PluginRegistry
 from codeguardian.interfaces import (
     ContractAssertion,
@@ -95,7 +94,9 @@ async def test_fake_verifier_returns_fail_on_empty_diff() -> None:
     "diff,expected_has_findings",
     [("", True), ("--- a\n+++ b\n", False)],
 )
-async def test_verdict_findings_match_verdict(diff: str, expected_has_findings: bool) -> None:
+async def test_verdict_findings_match_verdict(
+    diff: str, expected_has_findings: bool
+) -> None:
     verdict = await _FakeVerifier().verify(_context(diff))
     if verdict.verdict == "fail":
         assert verdict.findings, "fail verdict must carry at least one finding"

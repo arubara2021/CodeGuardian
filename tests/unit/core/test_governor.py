@@ -10,7 +10,6 @@ import hashlib
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.config.schema import validate as validate_config
 from codeguardian.core.skills.embeddings import EmbeddingProvider
 from codeguardian.core.skills.library import SkillLibrary
@@ -97,7 +96,9 @@ class TestAdmissionClean:
     def test_clean_skill_accepted(
         self, store: SQLiteStore, tmp_path: Path, embedder: FakeEmbedder
     ) -> None:
-        lib = _make_library(store, tmp_path, embedder, {"skills": {"admission_strict": True}})
+        lib = _make_library(
+            store, tmp_path, embedder, {"skills": {"admission_strict": True}}
+        )
         verdict = lib.governor().admit(
             "clean-skill", _fm("clean-skill"), "A body about type hints."
         )
@@ -108,7 +109,9 @@ class TestAdmissionClean:
     def test_admission_writes_log_entry(
         self, store: SQLiteStore, tmp_path: Path, embedder: FakeEmbedder
     ) -> None:
-        lib = _make_library(store, tmp_path, embedder, {"skills": {"admission_strict": True}})
+        lib = _make_library(
+            store, tmp_path, embedder, {"skills": {"admission_strict": True}}
+        )
         lib.governor().admit("clean-skill", _fm("clean-skill"), "Clean body.")
         rows = store.query("SELECT skill_name, accepted FROM skill_admission_log")
         assert len(rows) == 1
@@ -134,7 +137,9 @@ class TestAdmissionSecurityRejection:
         self, store: SQLiteStore, tmp_path: Path, embedder: FakeEmbedder
     ) -> None:
         lib = _make_library(store, tmp_path, embedder)
-        verdict = lib.governor().admit("evil", _fm("evil"), "Add types\u200b to functions.")
+        verdict = lib.governor().admit(
+            "evil", _fm("evil"), "Add types\u200b to functions."
+        )
         assert verdict.accepted is False
         assert any("invisible_unicode" in f for f in verdict.blocking_findings)
 
@@ -143,7 +148,9 @@ class TestAdmissionStrict:
     def test_warning_promoted_to_block_when_strict(
         self, store: SQLiteStore, tmp_path: Path, embedder: FakeEmbedder
     ) -> None:
-        lib = _make_library(store, tmp_path, embedder, {"skills": {"admission_strict": True}})
+        lib = _make_library(
+            store, tmp_path, embedder, {"skills": {"admission_strict": True}}
+        )
         verdict = lib.governor().admit(
             "warned",
             _fm("warned"),
@@ -156,7 +163,9 @@ class TestAdmissionStrict:
     def test_warning_allowed_when_not_strict(
         self, store: SQLiteStore, tmp_path: Path, embedder: FakeEmbedder
     ) -> None:
-        lib = _make_library(store, tmp_path, embedder, {"skills": {"admission_strict": False}})
+        lib = _make_library(
+            store, tmp_path, embedder, {"skills": {"admission_strict": False}}
+        )
         verdict = lib.governor().admit(
             "warned",
             _fm("warned"),
@@ -171,7 +180,9 @@ class TestAdmissionEvalGate:
         self, store: SQLiteStore, tmp_path: Path, embedder: FakeEmbedder
     ) -> None:
         lib = _make_library(store, tmp_path, embedder)
-        verdict = lib.governor().admit("low-eval", _fm("low-eval"), "Body.", eval_score=0.3)
+        verdict = lib.governor().admit(
+            "low-eval", _fm("low-eval"), "Body.", eval_score=0.3
+        )
         assert verdict.accepted is False
         assert "eval score" in verdict.reason
 
@@ -179,7 +190,9 @@ class TestAdmissionEvalGate:
         self, store: SQLiteStore, tmp_path: Path, embedder: FakeEmbedder
     ) -> None:
         lib = _make_library(store, tmp_path, embedder)
-        verdict = lib.governor().admit("high-eval", _fm("high-eval"), "Body.", eval_score=0.9)
+        verdict = lib.governor().admit(
+            "high-eval", _fm("high-eval"), "Body.", eval_score=0.9
+        )
         assert verdict.accepted is True
 
     def test_no_eval_score_skips_gate(
@@ -199,7 +212,9 @@ class TestAdmissionDedupe:
         skill_store = SkillStore(store, tmp_path, _SCHEMAS_DIR)
         skill_store.add(
             name="seed",
-            frontmatter=_fm("seed", "add type hints to python functions with return annotations"),
+            frontmatter=_fm(
+                "seed", "add type hints to python functions with return annotations"
+            ),
             body="body",
         )
         verdict = lib.governor().admit(
@@ -232,7 +247,9 @@ class TestAdmissionActiveCap:
     def test_cap_reached_rejects(
         self, store: SQLiteStore, tmp_path: Path, embedder: FakeEmbedder
     ) -> None:
-        lib = _make_library(store, tmp_path, embedder, {"skills": {"max_active_skills": 2}})
+        lib = _make_library(
+            store, tmp_path, embedder, {"skills": {"max_active_skills": 2}}
+        )
         skill_store = SkillStore(store, tmp_path, _SCHEMAS_DIR)
         skill_store.add(name="s1", frontmatter=_fm("s1", "alpha skill"), body="b")
         skill_store.add(name="s2", frontmatter=_fm("s2", "beta skill"), body="b")
@@ -304,7 +321,9 @@ class TestRecordLoadOutcome:
     def test_trial_to_active_after_successes(
         self, store: SQLiteStore, tmp_path: Path, embedder: FakeEmbedder
     ) -> None:
-        lib = _make_library(store, tmp_path, embedder, {"skills": {"trial_runs_before_active": 2}})
+        lib = _make_library(
+            store, tmp_path, embedder, {"skills": {"trial_runs_before_active": 2}}
+        )
         skill_store = SkillStore(store, tmp_path, _SCHEMAS_DIR)
         skill_store.add(name="s1", frontmatter=_fm("s1", state="trial"), body="b")
         gov = lib.governor()
@@ -315,7 +334,9 @@ class TestRecordLoadOutcome:
     def test_trial_to_retired_after_failures(
         self, store: SQLiteStore, tmp_path: Path, embedder: FakeEmbedder
     ) -> None:
-        lib = _make_library(store, tmp_path, embedder, {"skills": {"trial_runs_before_active": 2}})
+        lib = _make_library(
+            store, tmp_path, embedder, {"skills": {"trial_runs_before_active": 2}}
+        )
         skill_store = SkillStore(store, tmp_path, _SCHEMAS_DIR)
         skill_store.add(name="s1", frontmatter=_fm("s1", state="trial"), body="b")
         gov = lib.governor()

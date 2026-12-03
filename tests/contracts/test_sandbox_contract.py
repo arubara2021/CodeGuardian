@@ -15,7 +15,6 @@ import shutil
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.bridges.jsonrpc_bridge import JSONRPCBridge
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.sandbox.bubblewrap_backend import BubblewrapBackend
@@ -33,7 +32,9 @@ def _binary_path() -> str | None:
     env = os.environ.get("CODEGUARDIAN_RPCD")
     if env and Path(env).is_file():
         return env
-    default = Path.home() / ".cache" / "codeguardian-target" / "release" / "codeguardian-rpcd"
+    default = (
+        Path.home() / ".cache" / "codeguardian-target" / "release" / "codeguardian-rpcd"
+    )
     return str(default) if default.is_file() else None
 
 
@@ -93,7 +94,9 @@ class TestSandboxBackendContract:
         result = backend.supports_language("python")
         assert isinstance(result, bool)
 
-    def test_create_returns_handle_or_raises_typed_error(self, name, backend_class, bridge, spec):
+    def test_create_returns_handle_or_raises_typed_error(
+        self, name, backend_class, bridge, spec
+    ):
         del name
         backend = backend_class(bridge)
         try:

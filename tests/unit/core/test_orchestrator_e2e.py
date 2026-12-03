@@ -24,7 +24,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-
 from codeguardian.core.agents._loop import GenerationResult
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.orchestrator.cancellation import CancellationToken
@@ -104,7 +103,9 @@ class StubAgent:
     async def run(self, input: Any) -> Any:
         if self._remaining_failures > 0:
             self._remaining_failures -= 1
-            raise CodeGuardianError(ErrorCode.SYS_INTERNAL, f"{self.name} scripted failure")
+            raise CodeGuardianError(
+                ErrorCode.SYS_INTERNAL, f"{self.name} scripted failure"
+            )
         return _STUB_OUTPUTS.get(self.name, f"{self.name}_output")
 
 
@@ -121,7 +122,9 @@ class ChainAuditWriter:
         }
         payload_json = json.dumps(full, sort_keys=True, separators=(",", ":"))
         payload_hash = hashlib.sha256(payload_json.encode()).hexdigest()
-        entry_hash = hashlib.sha256((self._prev_hash + payload_hash).encode()).hexdigest()
+        entry_hash = hashlib.sha256(
+            (self._prev_hash + payload_hash).encode()
+        ).hexdigest()
         stored = {
             **full,
             "payload_hash": payload_hash,
@@ -146,7 +149,9 @@ class ChainAuditWriter:
                 return False
             if entry["prev_hash"] != prev:
                 return False
-            expected_entry = hashlib.sha256((prev + expected_payload).encode()).hexdigest()
+            expected_entry = hashlib.sha256(
+                (prev + expected_payload).encode()
+            ).hexdigest()
             if entry["entry_hash"] != expected_entry:
                 return False
             prev = expected_entry
@@ -348,7 +353,9 @@ class TestKillAndResume:
             plan = supervisor.resume("run1", graph=LEGACY_GRAPH)
             assert plan.resume_after_phase == "recon"
 
-            initial_results = {phase: _STUB_OUTPUTS[phase] for phase in plan.completed_phases}
+            initial_results = {
+                phase: _STUB_OUTPUTS[phase] for phase in plan.completed_phases
+            }
             resumed = await run_pipeline(
                 store=store,
                 registry=registry,
@@ -470,8 +477,12 @@ class TestAuditChain:
                 run_id="run1",
                 audit_writer=audit_writer,
             )
-            phase_entries = [e for e in audit_writer.entries if "attenuation" not in e["result"]]
-            attenuation_entries = [e for e in audit_writer.entries if "attenuation" in e["result"]]
+            phase_entries = [
+                e for e in audit_writer.entries if "attenuation" not in e["result"]
+            ]
+            attenuation_entries = [
+                e for e in audit_writer.entries if "attenuation" in e["result"]
+            ]
             assert len(phase_entries) == 10
             assert len(attenuation_entries) == 7
             assert len(audit_writer.entries) == 17
@@ -672,7 +683,9 @@ class TestRuntimeWiringIntegration:
             pushed: list[Any] = []
 
             def observer(slot_name: str, _execution: Any, ctx: Any) -> None:
-                ev = ToolCallFailed(tool=f"obs_{slot_name}", error_code=None, reason="probe")
+                ev = ToolCallFailed(
+                    tool=f"obs_{slot_name}", error_code=None, reason="probe"
+                )
                 ctx.evidence_bus.push(ev)
                 pushed.append(ev)
 
@@ -732,7 +745,9 @@ class TestRuntimeWiringIntegration:
             assert elapsed < 3.0
             assert target.read_text() == "original"
             failure_entries = [
-                e for e in audit.entries if e.get("result", {}).get("status") == "failure"
+                e
+                for e in audit.entries
+                if e.get("result", {}).get("status") == "failure"
             ]
             assert len(failure_entries) == 1
             assert "target.txt" in failure_entries[0]["result"]["rolled_back"]
@@ -770,7 +785,9 @@ class TestRuntimeWiringIntegration:
             assert result.stop_reason == "failed"
             assert target.read_text() == "original"
             failure_entries = [
-                e for e in audit.entries if e.get("result", {}).get("status") == "failure"
+                e
+                for e in audit.entries
+                if e.get("result", {}).get("status") == "failure"
             ]
             assert len(failure_entries) == 1
             assert "rolled_back" in failure_entries[0]["result"]
@@ -884,7 +901,9 @@ class TestRuntimeWiringIntegration:
 
             assert result.stop_reason == "paused"
             assert elapsed < 3.0
-            rows = store.query("SELECT COUNT(*) AS c FROM checkpoints WHERE run_id = 'run1'")
+            rows = store.query(
+                "SELECT COUNT(*) AS c FROM checkpoints WHERE run_id = 'run1'"
+            )
             assert rows[0]["c"] == 0
         finally:
             store.close()
@@ -956,7 +975,9 @@ class TestRuntimeWiringIntegration:
             store.close()
 
     @pytest.mark.asyncio
-    async def test_trusted_read_paths_enforced_and_audited(self, tmp_path: Path) -> None:
+    async def test_trusted_read_paths_enforced_and_audited(
+        self, tmp_path: Path
+    ) -> None:
         store = open_store(tmp_path)
         try:
             clone_dir = tmp_path / "clone"

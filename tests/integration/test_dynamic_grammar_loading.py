@@ -20,7 +20,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from codeguardian import _native
 
 _SO_NAMES = {

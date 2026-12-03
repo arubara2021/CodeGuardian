@@ -11,7 +11,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.bridges import jsonrpc_bridge
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 

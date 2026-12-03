@@ -16,7 +16,6 @@ and invalid inputs raise `KernelError` with the expected code.
 from __future__ import annotations
 
 import pytest
-
 from codeguardian.core.bridges import pyo3_bridge
 
 pytestmark = pytest.mark.skipif(
@@ -41,7 +40,9 @@ def _build(sources):
 
 _ONE_FUNCTION = "def greet():\n    return 1\n"
 
-_TWO_FUNCTIONS_CALLER = "def inner():\n    return 1\n\n\ndef outer():\n    return inner()\n"
+_TWO_FUNCTIONS_CALLER = (
+    "def inner():\n    return 1\n\n\ndef outer():\n    return inner()\n"
+)
 
 _THREE_LEVELS = (
     "def leaf():\n"
@@ -122,7 +123,9 @@ def test_compute_blast_score_rises_with_callers():
     lone = _build([("main.py", "python", _ONE_FUNCTION)])
     with_caller = _build([("main.py", "python", _TWO_FUNCTIONS_CALLER)])
     lone_score = _native().compute_blast(lone, "main.py", "greet")["blast_score"]
-    with_caller_score = _native().compute_blast(with_caller, "main.py", "inner")["blast_score"]
+    with_caller_score = _native().compute_blast(with_caller, "main.py", "inner")[
+        "blast_score"
+    ]
     assert with_caller_score > lone_score
 
 
@@ -164,7 +167,9 @@ _BARE_RETURN_GUARDED = (
     "    return None\n"
 )
 
-_NON_BARE_RETURN = "def get():\n    return 1\n\n\ndef use():\n    x = get()\n    return x.attr\n"
+_NON_BARE_RETURN = (
+    "def get():\n    return 1\n\n\ndef use():\n    x = get()\n    return x.attr\n"
+)
 
 
 def test_contract_violation_detected_for_bare_return():
@@ -196,7 +201,9 @@ def test_contract_violation_skipped_when_target_has_no_bare_return():
 
 _CALLER_ONLY = "def target():\n    return 1\n\n\ndef caller():\n    return target()\n"
 
-_CALLER_AND_TEST = "from main import caller\n\n\ndef test_caller():\n    return caller()\n"
+_CALLER_AND_TEST = (
+    "from main import caller\n\n\ndef test_caller():\n    return caller()\n"
+)
 
 
 def test_coverage_gap_cleared_by_reachable_test_file():

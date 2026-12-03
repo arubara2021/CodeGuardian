@@ -10,7 +10,6 @@ stop, not a per-call retry.
 from __future__ import annotations
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.plugins import BudgetTracker
 

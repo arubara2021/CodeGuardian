@@ -11,7 +11,6 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-
 from codeguardian.core.agents import _runtime
 from codeguardian.core.agents._runtime import (
     ContextBudget,
@@ -44,7 +43,9 @@ class FakeProvider:
         self._text = text
         self.calls: list[tuple[str, str, ModelOptions]] = []
 
-    async def complete(self, prompt: str, model: str, options: ModelOptions) -> ModelResponse:
+    async def complete(
+        self, prompt: str, model: str, options: ModelOptions
+    ) -> ModelResponse:
         self.calls.append((prompt, model, options))
         return ModelResponse(
             text=self._text,

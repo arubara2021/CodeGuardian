@@ -8,7 +8,6 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.agents import _store_context
 from codeguardian.core.agents._verifier_common import ExecutionOutcome
 from codeguardian.core.agents.contract_verifier import (
@@ -61,7 +60,9 @@ class FakeProvider:
         self._responses = list(responses)
         self.calls: list[tuple[str, str, ModelOptions]] = []
 
-    async def complete(self, prompt: str, model: str, options: ModelOptions) -> ModelResponse:
+    async def complete(
+        self, prompt: str, model: str, options: ModelOptions
+    ) -> ModelResponse:
         self.calls.append((prompt, model, options))
         if not self._responses:
             raise RuntimeError("fake provider out of responses")
@@ -199,11 +200,15 @@ class TestParallelExecution:
 
 
 class TestTelemetry:
-    async def test_fail_verdict_has_null_failure_category(self, store: SQLiteStore) -> None:
+    async def test_fail_verdict_has_null_failure_category(
+        self, store: SQLiteStore
+    ) -> None:
         provider = FakeProvider([_FAIL_JSON])
         with _store_context.active_store(store):
             await CorrectnessVerifier().run(_corr_input(provider))
-        rows = store.query("SELECT * FROM agent_calls WHERE role='correctness_verifier'")
+        rows = store.query(
+            "SELECT * FROM agent_calls WHERE role='correctness_verifier'"
+        )
         assert len(rows) == 1
         row = rows[0]
         assert row["outcome"] == "success"
@@ -226,11 +231,15 @@ class TestTelemetry:
         assert rows[0]["verdict_reason"] == "contract_broken"
         assert rows[0]["failure_category"] is None
 
-    async def test_pass_verdict_has_null_verdict_reason(self, store: SQLiteStore) -> None:
+    async def test_pass_verdict_has_null_verdict_reason(
+        self, store: SQLiteStore
+    ) -> None:
         provider = FakeProvider([_PASS_JSON])
         with _store_context.active_store(store):
             await CorrectnessVerifier().run(_corr_input(provider))
-        row = store.query("SELECT * FROM agent_calls WHERE role='correctness_verifier'")[0]
+        row = store.query(
+            "SELECT * FROM agent_calls WHERE role='correctness_verifier'"
+        )[0]
         assert row["verdict_reason"] is None
         assert row["failure_category"] is None
 
@@ -266,7 +275,9 @@ class TestPreScanConflict:
 
     async def test_correctness_pass_with_passed_test_is_clean(self) -> None:
         provider = FakeProvider([_PASS_JSON])
-        result = await CorrectnessVerifier().run(_corr_input(provider, test_result="PASS"))
+        result = await CorrectnessVerifier().run(
+            _corr_input(provider, test_result="PASS")
+        )
         assert result.pre_scan_conflict is False
 
     async def test_security_pass_with_match_is_conflict(self) -> None:
@@ -285,7 +296,9 @@ class TestPreScanConflict:
             test_expression="assert other_fn_result is not None",
         )
         provider = FakeProvider([_PASS_JSON])
-        result = await ContractVerifier().run(_con_input(provider, assertions=(assertion,)))
+        result = await ContractVerifier().run(
+            _con_input(provider, assertions=(assertion,))
+        )
         assert result.pre_scan_conflict is True
 
 
@@ -352,7 +365,9 @@ class FakeSandboxExecutor:
 class TestExecutableCorrectnessVerifier:
     async def test_no_executor_keeps_model_verdict(self) -> None:
         provider = FakeProvider([_PASS_JSON])
-        result = await CorrectnessVerifier().run(_corr_input(provider, test_result="PASS"))
+        result = await CorrectnessVerifier().run(
+            _corr_input(provider, test_result="PASS")
+        )
         assert result.verdict.verdict == "pass"
         assert result.evidence_receipt is None
         assert result.counterexample is None
@@ -393,7 +408,10 @@ class TestExecutableCorrectnessVerifier:
         assert result.verdict_reason == "behavior_drift"
         assert result.evidence_conflict is True
         assert result.counterexample is not None
-        assert "AssertionError" in result.counterexample or "assert" in result.counterexample
+        assert (
+            "AssertionError" in result.counterexample
+            or "assert" in result.counterexample
+        )
 
     async def test_executor_fail_confirms_model_fail(self) -> None:
         provider = FakeProvider([_FAIL_JSON])
@@ -496,7 +514,9 @@ _SEMGREP_SQL_JSON = json.dumps(
                     "message": "SQL query built with string formatting",
                     "lines": '    cursor.execute(f"SELECT * FROM users WHERE id = {user_id}")',
                     "metadata": {
-                        "cwe": ["CWE-89: Improper Neutralization of Special Elements in SQL"]
+                        "cwe": [
+                            "CWE-89: Improper Neutralization of Special Elements in SQL"
+                        ]
                     },
                 },
             }
@@ -556,7 +576,9 @@ class FakeScannerSandbox:
 
 class TestExternalScanners:
     async def test_semgrep_finding_becomes_external_finding(self) -> None:
-        executor = FakeScannerSandbox(has_semgrep=True, semgrep_stdout=_SEMGREP_SQL_JSON)
+        executor = FakeScannerSandbox(
+            has_semgrep=True, semgrep_stdout=_SEMGREP_SQL_JSON
+        )
         provider = FakeProvider([_FAIL_JSON])
         inp = replace(
             _sec_input(provider),
@@ -670,7 +692,9 @@ class TestEvidenceOverride:
         assert result.evidence_conflict is True
 
     async def test_high_semgrep_overrides_model_pass(self) -> None:
-        executor = FakeScannerSandbox(has_semgrep=True, semgrep_stdout=_SEMGREP_SQL_JSON)
+        executor = FakeScannerSandbox(
+            has_semgrep=True, semgrep_stdout=_SEMGREP_SQL_JSON
+        )
         provider = FakeProvider([_PASS_JSON])
         inp = replace(
             _sec_input(provider),
@@ -748,7 +772,9 @@ class TestIndependenceProtocol:
         self,
     ) -> None:
         provider = FakeProvider([_PASS_JSON])
-        result = await CorrectnessVerifier().run(_corr_input(provider, test_result="PASS"))
+        result = await CorrectnessVerifier().run(
+            _corr_input(provider, test_result="PASS")
+        )
         assert result.blind_prediction == "pass"
         assert result.informed_verdict == "pass"
         assert result.disagreement is False
@@ -801,7 +827,9 @@ class TestIndependenceProtocol:
             severity="warning",
             test_expression="assert result is not None",
         )
-        result = await ContractVerifier().run(_con_input(provider, assertions=(assertion,)))
+        result = await ContractVerifier().run(
+            _con_input(provider, assertions=(assertion,))
+        )
         assert result.blind_prediction == "uncertain"
         assert result.informed_verdict == "pass"
         assert result.disagreement is True
@@ -814,7 +842,9 @@ class TestIndependenceProtocol:
             severity="critical",
             test_expression="assert result is not None",
         )
-        result = await ContractVerifier().run(_con_input(provider, assertions=(assertion,)))
+        result = await ContractVerifier().run(
+            _con_input(provider, assertions=(assertion,))
+        )
         assert result.blind_prediction == "fail"
         assert result.disagreement is False
 
@@ -864,7 +894,9 @@ class TestVeto:
             test_expression="assert other_fn_result is not None",
         )
         provider = FakeProvider([_PASS_JSON])
-        result = await ContractVerifier().run(_con_input(provider, assertions=(assertion,)))
+        result = await ContractVerifier().run(
+            _con_input(provider, assertions=(assertion,))
+        )
         assert result.informed_verdict == "pass"
         assert result.pre_scan_conflict is True
         assert result.verdict.verdict == "uncertain"

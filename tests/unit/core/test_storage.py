@@ -12,7 +12,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.storage import FilesystemStore, SQLiteStore
 
@@ -122,7 +121,9 @@ class TestSQLiteStore:
         CREATE INDEX idx_t1 ON t1(id);
         """
         store.execute_script(script)
-        rows = store.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+        rows = store.query(
+            "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+        )
         names = {r["name"] for r in rows}
         assert "t1" in names
         assert "t2" in names
@@ -151,13 +152,18 @@ class TestSQLiteStore:
 class TestFilesystemStore:
     def test_artifact_path_layout(self, fs_store: FilesystemStore) -> None:
         path = fs_store.artifact_path("repo1", "run1", "recon.json")
-        assert path.parts[-4:] == ("repos", "repo1", "runs", "run1") or "recon.json" in path.parts
+        assert (
+            path.parts[-4:] == ("repos", "repo1", "runs", "run1")
+            or "recon.json" in path.parts
+        )
         assert path.name == "recon.json"
         assert path.parent.name == "run1"
 
     def test_write_and_read_artifact(self, fs_store: FilesystemStore) -> None:
         data = _valid_recon()
-        path = fs_store.write_artifact("repo1", "run1", "recon.json", data, "recon.json")
+        path = fs_store.write_artifact(
+            "repo1", "run1", "recon.json", data, "recon.json"
+        )
         assert path.exists()
 
         loaded = fs_store.read_artifact("repo1", "run1", "recon.json")
@@ -165,20 +171,28 @@ class TestFilesystemStore:
 
     def test_write_artifact_is_deterministic(self, fs_store: FilesystemStore) -> None:
         data = _valid_recon()
-        path_a = fs_store.write_artifact("repo1", "run1", "recon.json", data, "recon.json")
+        path_a = fs_store.write_artifact(
+            "repo1", "run1", "recon.json", data, "recon.json"
+        )
         content_a = path_a.read_bytes()
-        path_b = fs_store.write_artifact("repo2", "run2", "recon.json", data, "recon.json")
+        path_b = fs_store.write_artifact(
+            "repo2", "run2", "recon.json", data, "recon.json"
+        )
         content_b = path_b.read_bytes()
         assert content_a == content_b
 
-    def test_write_artifact_rejects_missing_required_field(self, fs_store: FilesystemStore) -> None:
+    def test_write_artifact_rejects_missing_required_field(
+        self, fs_store: FilesystemStore
+    ) -> None:
         data = _valid_recon()
         del data["structural"]
         with pytest.raises(CodeGuardianError) as exc_info:
             fs_store.write_artifact("repo1", "run1", "recon.json", data, "recon.json")
         assert exc_info.value.code is ErrorCode.STORAGE_SCHEMA_INVALID
 
-    def test_write_artifact_rejects_unknown_field(self, fs_store: FilesystemStore) -> None:
+    def test_write_artifact_rejects_unknown_field(
+        self, fs_store: FilesystemStore
+    ) -> None:
         data = _valid_recon()
         data["not_a_real_field"] = True
         with pytest.raises(CodeGuardianError) as exc_info:
@@ -193,9 +207,13 @@ class TestFilesystemStore:
         assert exc_info.value.code is ErrorCode.STORAGE_SCHEMA_INVALID
         assert "field_path" in exc_info.value.details
 
-    def test_write_artifact_missing_schema_raises(self, fs_store: FilesystemStore) -> None:
+    def test_write_artifact_missing_schema_raises(
+        self, fs_store: FilesystemStore
+    ) -> None:
         with pytest.raises(CodeGuardianError) as exc_info:
-            fs_store.write_artifact("repo1", "run1", "out.json", {"x": 1}, "does-not-exist.json")
+            fs_store.write_artifact(
+                "repo1", "run1", "out.json", {"x": 1}, "does-not-exist.json"
+            )
         assert exc_info.value.code is ErrorCode.STORAGE_SCHEMA_INVALID
 
     def test_read_artifact_missing_file(self, fs_store: FilesystemStore) -> None:
@@ -203,7 +221,9 @@ class TestFilesystemStore:
             fs_store.read_artifact("repo1", "run1", "nope.json")
         assert exc_info.value.code is ErrorCode.FILE_NOT_FOUND
 
-    def test_read_artifact_invalid_json(self, fs_store: FilesystemStore, tmp_path: Path) -> None:
+    def test_read_artifact_invalid_json(
+        self, fs_store: FilesystemStore, tmp_path: Path
+    ) -> None:
         path = fs_store.artifact_path("repo1", "run1", "broken.json")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("{not json", encoding="utf-8")
@@ -212,9 +232,13 @@ class TestFilesystemStore:
         assert exc_info.value.code is ErrorCode.STORAGE_SCHEMA_INVALID
 
     def test_write_and_read_text(self, fs_store: FilesystemStore) -> None:
-        path = fs_store.write_text("repo1", "run1", "diff.patch", "line one\nline two\n")
+        path = fs_store.write_text(
+            "repo1", "run1", "diff.patch", "line one\nline two\n"
+        )
         assert path.exists()
-        assert fs_store.read_text("repo1", "run1", "diff.patch") == "line one\nline two\n"
+        assert (
+            fs_store.read_text("repo1", "run1", "diff.patch") == "line one\nline two\n"
+        )
 
     def test_read_text_missing_file(self, fs_store: FilesystemStore) -> None:
         with pytest.raises(CodeGuardianError) as exc_info:

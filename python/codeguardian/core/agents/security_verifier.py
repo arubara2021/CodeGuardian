@@ -227,14 +227,18 @@ class SecurityVerifier:
     async def run(self, input: SecurityVerifierInput) -> SecurityVerifierResult:
         """Run the security verifier."""
         pre_scan = _compute_pre_scan(input)
-        annotated_diff = _annotate_diff(input.diff, pre_scan, input.original_security_signals)
+        annotated_diff = _annotate_diff(
+            input.diff, pre_scan, input.original_security_signals
+        )
 
         variables = {
             "change_kind": input.change_kind,
             "blast_score": str(input.blast_score),
             "diff": annotated_diff,
         }
-        prompt_result = render_prompt("security_verifier", input.prompt_version, variables)
+        prompt_result = render_prompt(
+            "security_verifier", input.prompt_version, variables
+        )
 
         response, latency_ms = await tracked_model_call(
             input.provider,
@@ -281,7 +285,9 @@ class SecurityVerifier:
             return _schema_refusal("unexpected output type", pre_scan)
 
         informed_verdict = validated.verdict
-        pre_scan_conflict = validated.verdict == "pass" and len(pre_scan.get("matches", [])) > 0
+        pre_scan_conflict = (
+            validated.verdict == "pass" and len(pre_scan.get("matches", [])) > 0
+        )
         evidence_passed = _evidence_passed(pre_scan)
         final_verdict, evidence_conflict = apply_evidence(validated, evidence_passed)
         final_verdict = apply_veto(final_verdict, pre_scan_conflict)
@@ -432,7 +438,9 @@ def _parse_semgrep_json(text: str) -> list[ExternalFinding]:
         if not isinstance(entry, dict):
             continue
         extra = entry.get("extra") if isinstance(entry.get("extra"), dict) else {}
-        metadata = extra.get("metadata") if isinstance(extra.get("metadata"), dict) else {}
+        metadata = (
+            extra.get("metadata") if isinstance(extra.get("metadata"), dict) else {}
+        )
         cwe_list = metadata.get("cwe")
         cwe_id = _first_cwe(cwe_list) if isinstance(cwe_list, list) else None
         severity_raw = str(extra.get("severity", "WARNING")).upper()
@@ -508,7 +516,11 @@ def _parse_bandit_json(text: str) -> list[ExternalFinding]:
         if isinstance(issue_cwe, dict) and isinstance(issue_cwe.get("id"), int):
             cwe_id = f"CWE-{issue_cwe['id']}"
         message = str(entry.get("issue_text", "")).strip()[:200]
-        line = entry.get("line_number") if isinstance(entry.get("line_number"), int) else None
+        line = (
+            entry.get("line_number")
+            if isinstance(entry.get("line_number"), int)
+            else None
+        )
         code = entry.get("code")
         snippet = ""
         if isinstance(code, str):
@@ -843,7 +855,9 @@ def _annotate_diff(
     """Prepend pre-scan evidence and original signals to the diff."""
     evidence: list[str] = []
     for match in pre_scan["matches"]:
-        evidence.append(f"# match: {match['id']} at diff line {match['line']}: {match['snippet']}")
+        evidence.append(
+            f"# match: {match['id']} at diff line {match['line']}: {match['snippet']}"
+        )
     for finding in pre_scan.get("external_findings", ()):
         evidence.append(_format_finding_line(finding))
     for finding in pre_scan.get("taint_findings", ()):
@@ -859,9 +873,7 @@ def _format_finding_line(finding: ExternalFinding) -> str:
     """Return one annotated-diff line for an ExternalFinding."""
     cwe = finding.cwe_id or "CWE-unknown"
     line = f" line {finding.line}" if finding.line is not None else ""
-    return (
-        f"# finding: {cwe} [{finding.severity}] from {finding.source_tool}{line}: {finding.message}"
-    )
+    return f"# finding: {cwe} [{finding.severity}] from {finding.source_tool}{line}: {finding.message}"
 
 
 def _schema_refusal(reason: str, pre_scan: dict[str, Any]) -> SecurityVerifierResult:

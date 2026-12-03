@@ -125,7 +125,10 @@ class BudgetTracker:
         """Record output bytes and raise if the cap is exceeded."""
         with self._lock:
             self.output_bytes += size
-            if self.max_output_bytes is not None and self.output_bytes > self.max_output_bytes:
+            if (
+                self.max_output_bytes is not None
+                and self.output_bytes > self.max_output_bytes
+            ):
                 raise CodeGuardianError(
                     ErrorCode.PLUGIN_TIMEOUT,
                     f"budget exhausted: {self.output_bytes} bytes (max {self.max_output_bytes})",
@@ -142,7 +145,9 @@ def _get_executor() -> ThreadPoolExecutor:
     if _EXECUTOR is None:
         with _EXECUTOR_LOCK:
             if _EXECUTOR is None:
-                _EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="cg-plugin")
+                _EXECUTOR = ThreadPoolExecutor(
+                    max_workers=4, thread_name_prefix="cg-plugin"
+                )
     return _EXECUTOR
 
 

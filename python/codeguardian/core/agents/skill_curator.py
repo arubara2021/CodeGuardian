@@ -263,7 +263,9 @@ class SkillCuratorAgent:
         verifier_verdicts = input.verifier_verdicts
         test_results = input.test_results
         if input.outcome == "failure" and input.failure_reason:
-            injected = f"\n\nREFACTOR OUTCOME: FAILURE\nFailure reason: {input.failure_reason}"
+            injected = (
+                f"\n\nREFACTOR OUTCOME: FAILURE\nFailure reason: {input.failure_reason}"
+            )
             verifier_verdicts = verifier_verdicts + injected
             test_results = test_results + injected
 
@@ -359,12 +361,16 @@ class SkillCuratorAgent:
                 has_proposal=False,
                 is_refusal=False,
                 refusal_reason=None,
-                warnings=(f"skill_name {validated.skill_name!r} duplicates an existing skill",),
+                warnings=(
+                    f"skill_name {validated.skill_name!r} duplicates an existing skill",
+                ),
                 source_runs=source_runs,
                 dedupe_status="duplicate",
             )
 
-        markdown_valid, markdown_reason = _validate_skill_markdown(validated.skill_markdown)
+        markdown_valid, markdown_reason = _validate_skill_markdown(
+            validated.skill_markdown
+        )
         if not markdown_valid:
             _record(
                 input,
@@ -484,7 +490,9 @@ def _mine_patterns(
         key = (run.outcome, _directive_signature(run.directive))
         groups[key].append(run)
     return {
-        key: tuple(items) for key, items in groups.items() if len(items) >= MIN_RUNS_FOR_PROPOSAL
+        key: tuple(items)
+        for key, items in groups.items()
+        if len(items) >= MIN_RUNS_FOR_PROPOSAL
     }
 
 

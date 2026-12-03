@@ -232,10 +232,14 @@ def _panel_passes(
             distinct_types=0,
             min_confidence=0.0,
             panel_agreement=agreement,
-            rejected_reason=(f"panel has {count} verifier(s); minimum is {config.min_verifiers}"),
+            rejected_reason=(
+                f"panel has {count} verifier(s); minimum is {config.min_verifiers}"
+            ),
         )
 
-    types = {getattr(getattr(v, "verdict", None), "verifier_type", None) for v in verdicts}
+    types = {
+        getattr(getattr(v, "verdict", None), "verifier_type", None) for v in verdicts
+    }
     types.discard(None)
     distinct_types = len(types)
 

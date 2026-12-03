@@ -121,7 +121,9 @@ class ContractVerifier:
             "contract_assertions": assertions_text,
             "diff": annotated_diff,
         }
-        prompt_result = render_prompt("contract_verifier", input.prompt_version, variables)
+        prompt_result = render_prompt(
+            "contract_verifier", input.prompt_version, variables
+        )
 
         response, latency_ms = await tracked_model_call(
             input.provider,
@@ -202,7 +204,9 @@ class ContractVerifier:
             counterexample=counterexample,
             evidence_conflict=evidence_conflict,
             blind_prediction=compute_blind_prediction(
-                contract_assertion_severities=tuple(a.severity for a in input.contract_assertions),
+                contract_assertion_severities=tuple(
+                    a.severity for a in input.contract_assertions
+                ),
             ),
             informed_verdict=informed_verdict,
         )

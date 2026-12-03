@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.prompts import (
     MissingVariableError,
     VerdictOutput,
@@ -48,15 +47,21 @@ def rendered() -> str:
 
 class TestRender:
     def test_renders_without_error(self) -> None:
-        result = render_prompt("contract_verifier", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "contract_verifier", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.role == "contract_verifier"
 
     def test_mode_is_plan(self) -> None:
-        result = render_prompt("contract_verifier", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "contract_verifier", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.frontmatter.get("mode") == "plan"
 
     def test_role_in_frontmatter(self) -> None:
-        result = render_prompt("contract_verifier", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "contract_verifier", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.frontmatter.get("role") == "contract_verifier"
 
     def test_variables_substituted(self, rendered: str) -> None:
@@ -156,7 +161,9 @@ class TestGoldenCases:
         async def model(prompt: str) -> str:
             return json.dumps({"verdict": "pass", "confidence": 0.8, "findings": []})
 
-        report = await run_golden(cases, model, "contract_verifier", "1.0.0", PROMPTS_ROOT)
+        report = await run_golden(
+            cases, model, "contract_verifier", "1.0.0", PROMPTS_ROOT
+        )
         assert report.total == 10
         assert len(report.results) == 10
         assert all(result.case_id for result in report.results)
@@ -167,7 +174,9 @@ class TestGoldenCases:
         async def model(prompt: str) -> str:
             return "prose not json"
 
-        report = await run_golden(cases, model, "contract_verifier", "1.0.0", PROMPTS_ROOT)
+        report = await run_golden(
+            cases, model, "contract_verifier", "1.0.0", PROMPTS_ROOT
+        )
         assert report.total == 1
         assert report.failed == 1
         assert "invalid JSON" in report.results[0].error

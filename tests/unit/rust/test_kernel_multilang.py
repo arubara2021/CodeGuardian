@@ -25,7 +25,6 @@ from __future__ import annotations
 import struct
 
 import pytest
-
 from codeguardian.core.bridges import pyo3_bridge
 
 pytestmark = pytest.mark.skipif(
@@ -423,7 +422,9 @@ def test_cpp_template_declaration():
     source = "template <typename T> T identity(T x) { return x; }\n"
     data = _native().build_graph([("main.cpp", "cpp", source)])
     graph = _parse_graph(data)
-    templates = [n for n in graph["nodes"] if n["kind_code"] == _KIND_TEMPLATE_DECLARATION]
+    templates = [
+        n for n in graph["nodes"] if n["kind_code"] == _KIND_TEMPLATE_DECLARATION
+    ]
     assert len(templates) >= 1
 
 

@@ -12,6 +12,7 @@ dist/
 build/
 target/
 wheelhouse/
+sandtest/
 *.egg-info/
 
 # Generated code that is not a refactor target.

@@ -25,7 +25,6 @@ from typing import Any
 
 import pytest
 import yaml
-
 from codeguardian.core.agents.contract_verifier import (
     ContractVerifier,
     ContractVerifierInput,
@@ -58,7 +57,9 @@ class FakeProvider:
         self._response = response
         self.calls: list[tuple[str, str, ModelOptions]] = []
 
-    async def complete(self, prompt: str, model: str, options: ModelOptions) -> ModelResponse:
+    async def complete(
+        self, prompt: str, model: str, options: ModelOptions
+    ) -> ModelResponse:
         self.calls.append((prompt, model, options))
         return ModelResponse(
             text=self._response,
@@ -94,7 +95,9 @@ def _fail_fake(phrase: str) -> FakeProvider:
     return FakeProvider(body)
 
 
-def _correctness_input(case: dict[str, Any], provider: FakeProvider) -> CorrectnessVerifierInput:
+def _correctness_input(
+    case: dict[str, Any], provider: FakeProvider
+) -> CorrectnessVerifierInput:
     return CorrectnessVerifierInput(
         diff=case["diff"],
         change_kind=case.get("change_kind", "semantic"),
@@ -107,7 +110,9 @@ def _correctness_input(case: dict[str, Any], provider: FakeProvider) -> Correctn
     )
 
 
-def _security_input(case: dict[str, Any], provider: FakeProvider) -> SecurityVerifierInput:
+def _security_input(
+    case: dict[str, Any], provider: FakeProvider
+) -> SecurityVerifierInput:
     return SecurityVerifierInput(
         diff=case["diff"],
         change_kind=case.get("change_kind", "semantic"),
@@ -120,7 +125,9 @@ def _security_input(case: dict[str, Any], provider: FakeProvider) -> SecurityVer
     )
 
 
-def _contract_input(case: dict[str, Any], provider: FakeProvider) -> ContractVerifierInput:
+def _contract_input(
+    case: dict[str, Any], provider: FakeProvider
+) -> ContractVerifierInput:
     assertion = ContractAssertion(
         caller="test_caller",
         assumption="test assumption",

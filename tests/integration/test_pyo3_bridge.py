@@ -8,7 +8,6 @@ platforms without the extension still pass.
 from __future__ import annotations
 
 import pytest
-
 from codeguardian.core.bridges import pyo3_bridge
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 

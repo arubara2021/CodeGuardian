@@ -233,7 +233,11 @@ def record_call(
     if call_id is None:
         call_id = str(uuid.uuid4())
     if outcome is None:
-        outcome = "success" if failure_category is None else _OUTCOME_BY_CATEGORY[failure_category]
+        outcome = (
+            "success"
+            if failure_category is None
+            else _OUTCOME_BY_CATEGORY[failure_category]
+        )
 
     store.execute(
         """
@@ -268,7 +272,9 @@ def record_call(
             _sha256_hex(context) if context is not None else None,
             failure_category,
             verdict_reason,
-            json.dumps(dict(model_options), sort_keys=True) if model_options is not None else None,
+            json.dumps(dict(model_options), sort_keys=True)
+            if model_options is not None
+            else None,
             json.dumps([dict(entry) for entry in tool_chain], sort_keys=True)
             if tool_chain is not None
             else None,

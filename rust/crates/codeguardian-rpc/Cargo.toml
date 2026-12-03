@@ -8,7 +8,16 @@ authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
 
+[lib]
+name = "codeguardian_rpc"
+path = "src/lib.rs"
+
 [dependencies]
+anyhow = { workspace = true }
+futures-util = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-tungstenite = { workspace = true }
+tracing = { workspace = true }

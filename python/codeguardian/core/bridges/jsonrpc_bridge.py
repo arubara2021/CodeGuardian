@@ -12,7 +12,6 @@ import json
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 from codeguardian.core.bridges.protocol import (
     RpcError,
@@ -113,7 +112,7 @@ class JSONRPCBridge:
         self.start()
         return self
 
-    def __exit__(self, *args: Any) -> None:
+    def __exit__(self, *args: object) -> None:
         self.stop()
 
     def _require_proc(self) -> subprocess.Popen[str]:

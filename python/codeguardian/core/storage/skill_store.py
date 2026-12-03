@@ -273,7 +273,9 @@ class SkillStore:
             default_flow_style=False,
             allow_unicode=True,
         )
-        content = f"{_FRONTMATTER_DELIMITER}\n{yaml_text}{_FRONTMATTER_DELIMITER}\n\n{body}\n"
+        content = (
+            f"{_FRONTMATTER_DELIMITER}\n{yaml_text}{_FRONTMATTER_DELIMITER}\n\n{body}\n"
+        )
 
         try:
             skill_path.parent.mkdir(parents=True, exist_ok=True)

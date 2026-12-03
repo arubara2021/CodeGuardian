@@ -182,7 +182,9 @@ def load_golden(
             details={"path": str(path)},
         )
 
-    return [_parse_case(role, entry, index, path) for index, entry in enumerate(raw_cases)]
+    return [
+        _parse_case(role, entry, index, path) for index, entry in enumerate(raw_cases)
+    ]
 
 
 async def run_golden(
@@ -237,7 +239,9 @@ async def run_golden(
         except Exception as exc:
             total_latency_ms += (time.perf_counter() - start) * 1000
             results.append(
-                CaseResult(case.id, False, f"model call failed: {type(exc).__name__}: {exc}")
+                CaseResult(
+                    case.id, False, f"model call failed: {type(exc).__name__}: {exc}"
+                )
             )
             continue
 
@@ -463,9 +467,15 @@ def _check_skill_output(
     sentinel = str(expected.get("expected_skill_name_or_none", "auto"))
     if sentinel == "(none)":
         if validated.skill_name != "(none)":
-            return False, f"expected '(none)' sentinel, received {validated.skill_name!r}"
+            return (
+                False,
+                f"expected '(none)' sentinel, received {validated.skill_name!r}",
+            )
         if validated.confidence != 0.0:
-            return False, f"expected confidence 0.0 for sentinel, received {validated.confidence}"
+            return (
+                False,
+                f"expected confidence 0.0 for sentinel, received {validated.confidence}",
+            )
         return True, None
 
     if validated.skill_name == "(none)":
@@ -473,6 +483,9 @@ def _check_skill_output(
 
     min_confidence = float(expected.get("expected_confidence_min", 0.0))
     if validated.confidence < min_confidence:
-        return False, f"confidence {validated.confidence} below minimum {min_confidence}"
+        return (
+            False,
+            f"confidence {validated.confidence} below minimum {min_confidence}",
+        )
 
     return True, None

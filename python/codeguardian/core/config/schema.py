@@ -97,7 +97,9 @@ VALID_MODEL_ROLES: frozenset[str] = frozenset(
     }
 )
 VALID_API_KEY_SOURCES: frozenset[str] = frozenset({"keychain", "env"})
-VALID_PROVIDER_NAMES: frozenset[str] = frozenset({"anthropic", "openai", "deepseek", "local"})
+VALID_PROVIDER_NAMES: frozenset[str] = frozenset(
+    {"anthropic", "openai", "deepseek", "local"}
+)
 
 
 def _fail(path: str, message: str) -> None:
@@ -210,7 +212,9 @@ def _require_one_of(value: Any, path: str, allowed: frozenset[str]) -> str:
     return text
 
 
-def _reject_unknown(data: Mapping[str, Any], path: str, allowed: frozenset[str]) -> None:
+def _reject_unknown(
+    data: Mapping[str, Any], path: str, allowed: frozenset[str]
+) -> None:
     """Raise if the mapping contains any key outside the allowed set."""
     for key in data:
         if not isinstance(key, str):
@@ -452,7 +456,9 @@ def _general_from_dict(data: Mapping[str, Any], path: str) -> GeneralConfig:
     mapping = _require_mapping(data, path)
     _reject_unknown(mapping, path, _GENERAL_KEYS)
 
-    mode = _require_one_of(mapping.get("mode", DEFAULT_MODE), f"{path}.mode", VALID_MODES)
+    mode = _require_one_of(
+        mapping.get("mode", DEFAULT_MODE), f"{path}.mode", VALID_MODES
+    )
     sandbox_backend = _require_one_of(
         mapping.get("sandbox_backend", DEFAULT_SANDBOX_BACKEND),
         f"{path}.sandbox_backend",
@@ -463,7 +469,9 @@ def _general_from_dict(data: Mapping[str, Any], path: str) -> GeneralConfig:
         f"{path}.log_level",
         VALID_LOG_LEVELS,
     )
-    return GeneralConfig(mode=mode, sandbox_backend=sandbox_backend, log_level=log_level)
+    return GeneralConfig(
+        mode=mode, sandbox_backend=sandbox_backend, log_level=log_level
+    )
 
 
 def _model_role_from_dict(data: Mapping[str, Any], path: str) -> ModelRoleConfig:
@@ -661,7 +669,9 @@ def _skills_from_dict(data: Mapping[str, Any], path: str) -> SkillsConfig:
         f"{path}.retire_after_runs",
     )
     trial_runs_before_active = _require_positive_int(
-        mapping.get("trial_runs_before_active", DEFAULT_SKILLS_TRIAL_RUNS_BEFORE_ACTIVE),
+        mapping.get(
+            "trial_runs_before_active", DEFAULT_SKILLS_TRIAL_RUNS_BEFORE_ACTIVE
+        ),
         f"{path}.trial_runs_before_active",
     )
     retrieval_token_budget = _require_positive_int(
@@ -669,7 +679,9 @@ def _skills_from_dict(data: Mapping[str, Any], path: str) -> SkillsConfig:
         f"{path}.retrieval_token_budget",
     )
     recon_blast_filter_enabled = _require_bool(
-        mapping.get("recon_blast_filter_enabled", DEFAULT_SKILLS_RECON_BLAST_FILTER_ENABLED),
+        mapping.get(
+            "recon_blast_filter_enabled", DEFAULT_SKILLS_RECON_BLAST_FILTER_ENABLED
+        ),
         f"{path}.recon_blast_filter_enabled",
     )
     evolver_enabled = _require_bool(
@@ -811,7 +823,11 @@ def validate(raw: Mapping[str, Any] | None) -> Config:
         if "skills" in mapping
         else SkillsConfig()
     )
-    mcp = _mcp_from_dict(mapping["mcp"], "config.mcp") if "mcp" in mapping else MCPConfig()
+    mcp = (
+        _mcp_from_dict(mapping["mcp"], "config.mcp")
+        if "mcp" in mapping
+        else MCPConfig()
+    )
     exclusions = (
         _exclusions_from_dict(mapping["exclusions"], "config.exclusions")
         if "exclusions" in mapping

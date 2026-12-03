@@ -13,7 +13,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.config import (
     Config,
     ExclusionsConfig,
@@ -124,8 +123,12 @@ def test_validate_rejects_general_not_a_table():
 
 
 def test_validate_models_section_with_one_role():
-    config = validate({"models": {"writer": {"provider": "anthropic", "model": "claude-opus-5.5"}}})
-    assert config.models.writer == ModelRoleConfig(provider="anthropic", model="claude-opus-5.5")
+    config = validate(
+        {"models": {"writer": {"provider": "anthropic", "model": "claude-opus-5.5"}}}
+    )
+    assert config.models.writer == ModelRoleConfig(
+        provider="anthropic", model="claude-opus-5.5"
+    )
     assert config.models.analyst is None
 
 
@@ -188,7 +191,9 @@ def test_validate_providers_cloud_provider():
 
 
 def test_validate_providers_local_provider():
-    config = validate({"providers": {"local": {"base_url": "http://localhost:11434/v1"}}})
+    config = validate(
+        {"providers": {"local": {"base_url": "http://localhost:11434/v1"}}}
+    )
     assert config.providers.local is not None
     assert config.providers.local.base_url == "http://localhost:11434/v1"
 
@@ -363,7 +368,9 @@ def test_validate_rejects_mcp_server_both_command_and_url():
 
 def test_validate_rejects_non_string_mcp_arg():
     with pytest.raises(CodeGuardianError) as excinfo:
-        validate({"mcp": {"servers": [{"name": "x", "command": "npx", "args": [1, 2]}]}})
+        validate(
+            {"mcp": {"servers": [{"name": "x", "command": "npx", "args": [1, 2]}]}}
+        )
     assert excinfo.value.code is ErrorCode.CONFIG_INVALID
     assert "config.mcp.servers[0].args[0]" in excinfo.value.message
 
@@ -374,7 +381,9 @@ def test_validate_exclusions_empty():
 
 
 def test_validate_exclusions_patterns():
-    config = validate({"exclusions": {"patterns": ["docs/generated/", "*.generated.py"]}})
+    config = validate(
+        {"exclusions": {"patterns": ["docs/generated/", "*.generated.py"]}}
+    )
     assert config.exclusions.patterns == ("docs/generated/", "*.generated.py")
 
 

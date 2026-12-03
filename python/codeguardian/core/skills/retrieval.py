@@ -196,7 +196,11 @@ class RetrievalPipeline:
         stages_run.append("seed")
 
         filtered_names = seed_names
-        if self._config.recon_blast_filter_enabled and project_context is not None and seed_names:
+        if (
+            self._config.recon_blast_filter_enabled
+            and project_context is not None
+            and seed_names
+        ):
             filtered = self._stage_0_filter(seed_names, project_context)
             if filtered is not None:
                 filtered_names = filtered

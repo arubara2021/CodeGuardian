@@ -552,10 +552,15 @@ class AnalystAgent:
         warnings: list[str] = list(pre_warnings)
         files_set = {f.path for f in context_pack.files}
         if target_path not in files_set:
-            warnings.append(f"model omitted target file {target_path!r}; added by tool evidence")
+            warnings.append(
+                f"model omitted target file {target_path!r}; added by tool evidence"
+            )
             context_pack = ContextPackOutput(
                 role="analyst",
-                files=(FileSpec(path=target_path, reason="target"), *context_pack.files),
+                files=(
+                    FileSpec(path=target_path, reason="target"),
+                    *context_pack.files,
+                ),
                 reason=context_pack.reason,
             )
 
@@ -599,7 +604,9 @@ def _detect_change_kinds(directive: str) -> list[str]:
 
     if "rename" in lowered:
         kinds.append("rename_symbol")
-    if "extract" in lowered and any(word in lowered for word in ("function", "helper", "method")):
+    if "extract" in lowered and any(
+        word in lowered for word in ("function", "helper", "method")
+    ):
         kinds.append("extract_function")
     if "inline" in lowered:
         kinds.append("inline_function")
@@ -686,7 +693,9 @@ def _needs_input_result(
     )
 
 
-async def _call_tool(input: AnalystInput, name: str, tool_input: dict[str, object]) -> str:
+async def _call_tool(
+    input: AnalystInput, name: str, tool_input: dict[str, object]
+) -> str:
     """Call one context provider under the agent's budget and mode."""
     with fresh_barrier(
         input.registry,

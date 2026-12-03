@@ -127,7 +127,9 @@ async def test_blast_on_class_target(cpg_bytes: bytes, requests_repo: Path) -> N
         "removed."
     ),
 )
-async def test_blast_on_function_target_imported(cpg_bytes: bytes, requests_repo: Path) -> None:
+async def test_blast_on_function_target_imported(
+    cpg_bytes: bytes, requests_repo: Path
+) -> None:
     """Function imported and called cross-file: under G-16, no callers.
 
     The test asserts the desired behavior (at least one direct

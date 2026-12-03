@@ -33,7 +33,9 @@ class FakeProvider:
         self._responses = list(responses)
         self.calls: list[tuple[str, str, ModelOptions]] = []
 
-    async def complete(self, prompt: str, model: str, options: ModelOptions) -> ModelResponse:
+    async def complete(
+        self, prompt: str, model: str, options: ModelOptions
+    ) -> ModelResponse:
         self.calls.append((prompt, model, options))
         if not self._responses:
             raise RuntimeError("fake provider out of responses")
@@ -185,7 +187,8 @@ async def test_ranking_fully_compliant_above_partial(workspace, registry) -> Non
     assert result.is_refusal is False
     assert result.candidates[0].compliance_score == 1.0
     assert all(
-        result.candidates[i].compliance_score >= result.candidates[i + 1].compliance_score
+        result.candidates[i].compliance_score
+        >= result.candidates[i + 1].compliance_score
         for i in range(len(result.candidates) - 1)
     )
 
@@ -331,7 +334,9 @@ class TestWriterStatus:
         assert result.is_refusal is False
         assert result.requires == ()
 
-    async def test_partial_status_and_human_approval_requires(self, workspace, registry) -> None:
+    async def test_partial_status_and_human_approval_requires(
+        self, workspace, registry
+    ) -> None:
         provider = FakeProvider([_VALID_CANDIDATE, _VALID_CANDIDATE, _VALID_CANDIDATE])
         inp = replace(
             _make_input(workspace, registry, provider),
@@ -377,7 +382,9 @@ class TestWriterSandboxVerification:
         assert result.candidates[0].verification["parses"] is True
         assert len(executor.calls) == 1
 
-    async def test_failing_test_sets_tests_pass_false(self, workspace, registry) -> None:
+    async def test_failing_test_sets_tests_pass_false(
+        self, workspace, registry
+    ) -> None:
         provider = FakeProvider([_VALID_CANDIDATE])
         executor = FakeExecutableSandbox()
         executor.queue_result(exit_code=1, stderr="AssertionError: 1 != 2")
@@ -393,7 +400,9 @@ class TestWriterSandboxVerification:
         assert result.candidates[0].verification is not None
         assert result.candidates[0].verification["tests_pass"] is False
 
-    async def test_no_sandbox_leaves_verification_defaults(self, workspace, registry) -> None:
+    async def test_no_sandbox_leaves_verification_defaults(
+        self, workspace, registry
+    ) -> None:
         provider = FakeProvider([_VALID_CANDIDATE])
         inp = replace(
             _make_input(workspace, registry, provider),
@@ -406,7 +415,9 @@ class TestWriterSandboxVerification:
         assert result.candidates[0].verification["tests_pass"] is None
         assert result.candidates[0].verification["verifier_score"] is None
 
-    async def test_verifier_gated_ranking_prefers_passing(self, workspace, registry) -> None:
+    async def test_verifier_gated_ranking_prefers_passing(
+        self, workspace, registry
+    ) -> None:
         partial = "def parse(raw: str):\n    return raw.strip()\n"
         full = _VALID_CANDIDATE
         provider = FakeProvider([partial, full, full])

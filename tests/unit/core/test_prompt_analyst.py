@@ -11,7 +11,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError
 from codeguardian.core.prompts import MissingVariableError, render_prompt
 
@@ -28,21 +27,29 @@ SAMPLE_VARS = {
 
 @pytest.fixture(scope="module")
 def rendered() -> str:
-    return render_prompt("analyst", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT).rendered
+    return render_prompt(
+        "analyst", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+    ).rendered
 
 
 class TestAnalystRender:
     def test_renders_without_error(self) -> None:
-        result = render_prompt("analyst", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "analyst", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.role == "analyst"
         assert result.version == "1.0.0"
 
     def test_mode_is_plan(self) -> None:
-        result = render_prompt("analyst", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "analyst", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.frontmatter.get("mode") == "plan"
 
     def test_role_declared_in_frontmatter(self) -> None:
-        result = render_prompt("analyst", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "analyst", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.frontmatter.get("role") == "analyst"
 
     def test_all_variables_substituted(self, rendered: str) -> None:

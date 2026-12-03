@@ -174,7 +174,9 @@ class AdapterRegistry:
         if cached is not None:
             return cached
         if adapter not in _ADAPTER_CLASSES:
-            _invalid(f"unknown adapter {adapter!r}; known adapters are {sorted(_ADAPTER_CLASSES)}")
+            _invalid(
+                f"unknown adapter {adapter!r}; known adapters are {sorted(_ADAPTER_CLASSES)}"
+            )
         module_name, class_name = _ADAPTER_CLASSES[adapter]
         try:
             module = importlib.import_module(module_name)
@@ -257,14 +259,18 @@ class ModelRegistry:
                     requires_capabilities=frozenset(
                         constraints_data.get("requires_capabilities") or ()
                     ),
-                    min_context_window=int(constraints_data.get("min_context_window") or 0),
+                    min_context_window=int(
+                        constraints_data.get("min_context_window") or 0
+                    ),
                     different_family_from=constraints_data.get("different_family_from"),
                 ),
                 quality_cost_balance=QualityCostBalance(
                     alpha=float(balance_data["alpha"]),
                     beta=float(balance_data["beta"]),
                 ),
-                require_no_tool_calls=bool(role_data.get("require_no_tool_calls", False)),
+                require_no_tool_calls=bool(
+                    role_data.get("require_no_tool_calls", False)
+                ),
             )
 
         return cls(
@@ -543,9 +549,9 @@ class ModelRegistry:
         """Read a JSON file from an explicit path or the package resources."""
         try:
             if path is None:
-                resource = importlib.resources.files("codeguardian.core.providers").joinpath(
-                    filename
-                )
+                resource = importlib.resources.files(
+                    "codeguardian.core.providers"
+                ).joinpath(filename)
                 raw = resource.read_text(encoding="utf-8")
             else:
                 raw = Path(path).read_text(encoding="utf-8")
@@ -573,7 +579,9 @@ def _resolve_api_key(provider: _ProviderEntry) -> str | None:
         if not provider.api_key_env:
             _invalid(f"provider {provider.name} uses env source but has no api_key_env")
         return os.environ.get(provider.api_key_env)
-    _invalid(f"provider {provider.name} has unknown api_key_source: {provider.api_key_source!r}")
+    _invalid(
+        f"provider {provider.name} has unknown api_key_source: {provider.api_key_source!r}"
+    )
 
 
 def _parse_metadata(data: Any) -> dict[str, _ModelMetadata]:
@@ -668,4 +676,6 @@ def _validate_role(role_name: str, data: Any) -> None:
             _invalid(f"role {role_name} quality_cost_balance must be an object")
         for key in ("alpha", "beta"):
             if key not in balance or not isinstance(balance[key], int | float):
-                _invalid(f"role {role_name} quality_cost_balance.{key} must be a number")
+                _invalid(
+                    f"role {role_name} quality_cost_balance.{key} must be a number"
+                )

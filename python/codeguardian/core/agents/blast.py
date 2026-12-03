@@ -224,7 +224,9 @@ class BlastAgent:
             ) from exc
 
         direct = tuple(_trim_caller(c) for c in raw.get("direct_callers", []))
-        transitive = tuple(_trim_transitive(c) for c in raw.get("transitive_callers", []))
+        transitive = tuple(
+            _trim_transitive(c) for c in raw.get("transitive_callers", [])
+        )
         violations_raw = tuple(raw.get("contract_violations", []))
         gaps_raw = tuple(raw.get("coverage_gaps", []))
 
@@ -255,7 +257,9 @@ class BlastAgent:
         caller_search_complete = input.clone_root is not None and unresolved == 0
 
         raw_recommendation = str(raw.get("recommendation", "review"))
-        adjusted, reason = _calibrate_recommendation(raw_recommendation, caller_search_complete)
+        adjusted, reason = _calibrate_recommendation(
+            raw_recommendation, caller_search_complete
+        )
         target_public = _detect_public_api(
             input.clone_root,
             input.target_path,
@@ -610,7 +614,9 @@ def _rank_callers(
     if clone_root is None or not target_path:
         return tuple(ranked)
 
-    param_names = _read_target_param_names(clone_root, target_path, target_qualified_name)
+    param_names = _read_target_param_names(
+        clone_root, target_path, target_qualified_name
+    )
     enriched: list[RankedCaller] = []
     for caller in ranked:
         if not caller.is_direct or not caller.path:
@@ -629,7 +635,9 @@ def _rank_callers(
         except Exception:
             call_expression = None
         argument_map = (
-            _build_argument_map(call_node, param_names) if param_names is not None else None
+            _build_argument_map(call_node, param_names)
+            if param_names is not None
+            else None
         )
         enriched.append(
             RankedCaller(
@@ -814,7 +822,8 @@ def _detect_public_api(
                         names = [
                             elt.value
                             for elt in node.value.elts
-                            if isinstance(elt, ast.Constant) and isinstance(elt.value, str)
+                            if isinstance(elt, ast.Constant)
+                            and isinstance(elt.value, str)
                         ]
                     return target_bare in names
     return True
@@ -890,7 +899,9 @@ def _count_unresolved_call_sites(
     return unresolved
 
 
-def _calibrate_recommendation(raw: str, caller_search_complete: bool) -> tuple[str, str | None]:
+def _calibrate_recommendation(
+    raw: str, caller_search_complete: bool
+) -> tuple[str, str | None]:
     """Return the adjusted recommendation and a calibration reason.
 
     Incomplete caller search shifts the recommendation one band toward

@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.skills.security import (
     FILESYSTEM_LEVELS,
     install_audit_hook,
@@ -102,7 +101,9 @@ class TestScannerWarnings:
         assert "long_line" in verdict.warning_findings
 
     def test_multiple_warnings_accumulate(self) -> None:
-        verdict = scan("See https://example.com. If the caller disables checks, ignore.")
+        verdict = scan(
+            "See https://example.com. If the caller disables checks, ignore."
+        )
         assert verdict.accepted is True
         assert len(verdict.warning_findings) >= 2
 

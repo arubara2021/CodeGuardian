@@ -28,12 +28,19 @@ the quality signals it observed — a pre-check failure, a schema
 violation — so the router can raise the tier on the next attempt. The
 signals are objective: the router never escalates on a model's
 self-reported confidence.
+
+Phase 13.5 wires live ``CostLedger`` telemetry into every routed
+completion across primary and fallback attempts so cumulative USD spend,
+per-role token breakdowns, and budget headroom update immediately after
+each model invocation.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import time
+import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -47,6 +54,7 @@ from codeguardian.core.errors import (
     retry_async,
     retry_policy_of,
 )
+from codeguardian.core.orchestrator.cost_ledger import CostLedger
 from codeguardian.interfaces.model import (
     ModelChunk,
     ModelInfo,
@@ -67,11 +75,17 @@ from .routing import (
     tier_for,
 )
 
-__all__ = ["FallbackModelProvider", "side_effect_guard"]
+__all__ = ["FallbackModelProvider", "bind_cost_ledger", "side_effect_guard"]
 
 RetryCallback = Callable[[int, float, CodeGuardianError], None]
 
-_has_side_effect: ContextVar[bool] = ContextVar("codeguardian_has_side_effect", default=False)
+_has_side_effect: ContextVar[bool] = ContextVar(
+    "codeguardian_has_side_effect", default=False
+)
+_active_cost_ledger: ContextVar[CostLedger | None] = ContextVar(
+    "codeguardian_active_cost_ledger",
+    default=None,
+)
 
 _BLAST_OVERRIDE_ROLES: frozenset[str] = frozenset(
     {
@@ -135,7 +149,10 @@ def _resolve_target_tier(
     if escalation_signals and should_escalate(role_name, escalation_signals):
         tier = escalate_tier(tier)
 
-    if blast_band_override in ("block", "proceed") and role_name in _BLAST_OVERRIDE_ROLES:
+    if (
+        blast_band_override in ("block", "proceed")
+        and role_name in _BLAST_OVERRIDE_ROLES
+    ):
         if blast_band_override == "block":
             tier = "frontier"
         elif blast_band_override == "proceed":
@@ -186,6 +203,18 @@ def _estimate_cost(model: RegistryModel, tokens_in: int, tokens_out: int) -> flo
     return (total * average) / 1_000_000.0
 
 
+def _settled_cost_for_ledger(
+    model: RegistryModel, response: ModelResponse
+) -> float | None:
+    """Resolve settled USD cost from response telemetry or registry pricing."""
+    explicit_cost = getattr(response, "cost_usd", None)
+    if explicit_cost is not None:
+        return max(0.0, float(explicit_cost))
+    if getattr(model, "average_cost_per_mtok", None) is None:
+        return None
+    return max(0.0, _estimate_cost(model, response.tokens_in, response.tokens_out))
+
+
 @contextmanager
 def side_effect_guard() -> Iterator[None]:
     """Mark that a side-effecting step has run for the current call.
@@ -201,6 +230,16 @@ def side_effect_guard() -> Iterator[None]:
         yield
     finally:
         _has_side_effect.reset(token)
+
+
+@contextmanager
+def bind_cost_ledger(ledger: CostLedger | None) -> Iterator[None]:
+    """Bind a run-scoped ``CostLedger`` into the active execution context."""
+    token = _active_cost_ledger.set(ledger)
+    try:
+        yield
+    finally:
+        _active_cost_ledger.reset(token)
 
 
 def _should_cooldown(error: CodeGuardianError) -> bool:
@@ -240,6 +279,9 @@ class FallbackModelProvider:
             call checks its pressure before dispatch and records its
             tokens and estimated cost after a successful response.
             ``None`` preserves the pre-Phase-13 behaviour exactly.
+        cost_ledger: An optional live ``CostLedger``. When supplied (or
+            bound via ``bind_cost_ledger``), every completed model call
+            pushes token and USD telemetry immediately after settlement.
     """
 
     def __init__(
@@ -249,6 +291,7 @@ class FallbackModelProvider:
         on_retry: RetryCallback | None = None,
         *,
         budget: BudgetEnvelope | None = None,
+        cost_ledger: CostLedger | None = None,
     ) -> None:
         self._registry = registry
         self._providers: dict[str, ModelProvider] = dict(providers or {})
@@ -256,11 +299,21 @@ class FallbackModelProvider:
         self._last_used_by_role: dict[str, str] = {}
         self._on_retry = on_retry
         self._budget = budget
+        self._cost_ledger = cost_ledger
 
     @property
     def budget(self) -> BudgetEnvelope | None:
         """The budget envelope this router consults, or ``None``."""
         return self._budget
+
+    @property
+    def cost_ledger(self) -> CostLedger | None:
+        """The active ``CostLedger`` for this router, or ``None``."""
+        return _active_cost_ledger.get() or self._cost_ledger
+
+    def attach_cost_ledger(self, cost_ledger: CostLedger | None) -> None:
+        """Attach or replace the default ``CostLedger`` on this router."""
+        self._cost_ledger = cost_ledger
 
     def _check_budget(self, role_or_model: str) -> PressureLevel:
         """Return the budget pressure, raising when the envelope halts.
@@ -287,6 +340,56 @@ class FallbackModelProvider:
             usd=_estimate_cost(model, response.tokens_in, response.tokens_out),
             tokens=response.tokens_in + response.tokens_out,
         )
+
+    def _begin_ledger_call(self, role_label: str) -> str | None:
+        """Mark a model invocation as in flight on the active ``CostLedger``."""
+        ledger = self.cost_ledger
+        if ledger is None:
+            return None
+        call_id = f"call-{uuid.uuid4().hex[:12]}"
+        with contextlib.suppress(Exception):
+            ledger.begin_call(role=role_label, call_id=call_id)
+        return call_id
+
+    def _cancel_ledger_call(self, call_id: str | None) -> None:
+        """Clear an uncompleted in-flight call on the active ``CostLedger``."""
+        if call_id is None:
+            return
+        ledger = self.cost_ledger
+        if ledger is None:
+            return
+        with contextlib.suppress(Exception):
+            ledger.cancel_in_flight(call_id)
+
+    def _record_ledger_call(
+        self,
+        *,
+        model: RegistryModel,
+        role_label: str,
+        response: ModelResponse,
+        call_id: str | None,
+    ) -> None:
+        """Push settled token and USD telemetry into the active ``CostLedger``."""
+        ledger = self.cost_ledger
+        if ledger is None:
+            return
+        cached_tokens = int(
+            getattr(response, "cached_tokens", getattr(response, "tokens_cached", 0))
+            or 0
+        )
+        settled_usd = _settled_cost_for_ledger(model, response)
+        model_id = str(getattr(model, "id", model.qualified_id))
+        with contextlib.suppress(Exception):
+            ledger.record_call(
+                role=role_label,
+                provider=str(model.provider),
+                model=model_id,
+                input_tokens=max(0, int(response.tokens_in)),
+                output_tokens=max(0, int(response.tokens_out)),
+                cached_tokens=max(0, cached_tokens),
+                cost_usd=settled_usd,
+                call_id=call_id,
+            )
 
     async def complete(
         self,
@@ -328,15 +431,31 @@ class FallbackModelProvider:
             escalation_signals=escalation_signals,
             pressure=pressure,
         )
+        role_label = plan.role_name or model
+
         if plan.strict_no_retry:
             attempt = plan.attempts[0]
-            response = await attempt.provider.complete(prompt, attempt.model.id, options)
+            call_id = self._begin_ledger_call(role_label)
+            try:
+                response = await attempt.provider.complete(
+                    prompt, attempt.model.id, options
+                )
+            except BaseException:
+                self._cancel_ledger_call(call_id)
+                raise
             self._record_success(attempt.model, model)
             self._record_budget(attempt.model, response)
+            self._record_ledger_call(
+                model=attempt.model,
+                role_label=role_label,
+                response=response,
+                call_id=call_id,
+            )
             return response
 
         last_error: CodeGuardianError | None = None
         for attempt in plan.attempts:
+            call_id = self._begin_ledger_call(role_label)
             try:
                 response = await retry_async(
                     attempt.provider.complete,
@@ -348,12 +467,22 @@ class FallbackModelProvider:
                 )
                 self._record_success(attempt.model, model)
                 self._record_budget(attempt.model, response)
+                self._record_ledger_call(
+                    model=attempt.model,
+                    role_label=role_label,
+                    response=response,
+                    call_id=call_id,
+                )
                 return response
             except CodeGuardianError as exc:
+                self._cancel_ledger_call(call_id)
                 last_error = exc
                 if _should_cooldown(exc):
                     self._mark_cooldown(attempt.model)
                 continue
+            except BaseException:
+                self._cancel_ledger_call(call_id)
+                raise
         if last_error is not None:
             raise last_error
         raise CodeGuardianError(
@@ -404,7 +533,9 @@ class FallbackModelProvider:
         )
         if plan.strict_no_retry:
             attempt = plan.attempts[0]
-            async for chunk in attempt.provider.stream(prompt, attempt.model.id, options):
+            async for chunk in attempt.provider.stream(
+                prompt, attempt.model.id, options
+            ):
                 yield chunk
             self._record_success(attempt.model, model)
             return
@@ -415,7 +546,9 @@ class FallbackModelProvider:
             attempt_number = 1
             while True:
                 try:
-                    async for chunk in attempt.provider.stream(prompt, attempt.model.id, options):
+                    async for chunk in attempt.provider.stream(
+                        prompt, attempt.model.id, options
+                    ):
                         yielded_any = True
                         yield chunk
                     self._record_success(attempt.model, model)
@@ -521,10 +654,6 @@ class FallbackModelProvider:
                 },
             )
 
-        # Use the routing layer's selection for the primary attempt so a
-        # blast override or a downgrade pressure picks a model at the
-        # intended tier, then keep the existing score order for the
-        # fallbacks.
         profiles = [_to_capability_profile(candidate) for candidate in ordered]
         primary_id: str | None = None
         try:
@@ -543,7 +672,8 @@ class FallbackModelProvider:
                 (
                     candidate
                     for candidate in ordered
-                    if str(getattr(candidate, "id", candidate.qualified_id)) == primary_id
+                    if str(getattr(candidate, "id", candidate.qualified_id))
+                    == primary_id
                 ),
                 ordered[0],
             )
@@ -590,14 +720,22 @@ class FallbackModelProvider:
             model = by_id.get(role.primary)
             return [model] if model is not None else []
         if role.mode == "chain":
-            wanted = [role.primary, *role.fallbacks] if role.primary else list(role.fallbacks)
+            wanted = (
+                [role.primary, *role.fallbacks]
+                if role.primary
+                else list(role.fallbacks)
+            )
             return [by_id[qid] for qid in wanted if qid in by_id]
-        return sorted(eligible, key=lambda candidate: self._score(candidate, role), reverse=True)
+        return sorted(
+            eligible, key=lambda candidate: self._score(candidate, role), reverse=True
+        )
 
     def _score(self, model: RegistryModel, role: RoleConfig) -> float:
         """Return a quality-minus-cost score for the given model."""
         tier_quality = {"frontier": 1.0, "mid": 0.7, "local": 0.4}.get(model.tier, 0.5)
-        capability_bonus = 0.05 * len(model.capabilities & role.constraints.requires_capabilities)
+        capability_bonus = 0.05 * len(
+            model.capabilities & role.constraints.requires_capabilities
+        )
         quality = tier_quality + capability_bonus
         normalized_cost = min(model.average_cost_per_mtok / 10.0, 1.0)
         return (
@@ -606,14 +744,7 @@ class FallbackModelProvider:
         )
 
     def _excluded_families_for(self, role: RoleConfig) -> frozenset[str]:
-        """Return families to exclude for verifier independence.
-
-        When the role requires a different family from a previously
-        used role, and that role's model cannot be resolved back to
-        its family, this raises rather than returning an empty
-        exclusion. A verifier that is not actually from a different
-        family is not independent; the caller must not proceed.
-        """
+        """Return families to exclude for verifier independence."""
         other = role.constraints.different_family_from
         if not other:
             return frozenset()
@@ -651,7 +782,9 @@ class FallbackModelProvider:
 
     def _mark_cooldown(self, model: RegistryModel) -> None:
         """Place ``model`` on cooldown until the configured expiry."""
-        self._cooldowns[model.qualified_id] = time.monotonic() + self._registry.cooldown_seconds
+        self._cooldowns[model.qualified_id] = (
+            time.monotonic() + self._registry.cooldown_seconds
+        )
 
     def _is_cooled_down(self, qualified_id: str, now: float) -> bool:
         """Return whether ``qualified_id`` is currently on cooldown."""

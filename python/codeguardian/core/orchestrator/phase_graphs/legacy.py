@@ -96,7 +96,9 @@ _SLOTS: tuple[PhaseSlot, ...] = (
     PhaseSlot(
         name="verifier_correctness",
         required=True,
-        capability_tags=frozenset({"llm", "reasoning", "verdict-producer", "correctness"}),
+        capability_tags=frozenset(
+            {"llm", "reasoning", "verdict-producer", "correctness"}
+        ),
         input_schema=Any,
         output_schema=Any,
         gate="verifier",

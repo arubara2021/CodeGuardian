@@ -9,7 +9,6 @@ The tests are pure: no network, no filesystem, no store.
 from __future__ import annotations
 
 import pytest
-
 from codeguardian.core.providers.budget import (
     BudgetEnvelope,
     BudgetExceededError,
@@ -40,7 +39,9 @@ class FakeProvider:
         self.name = name
         self.calls: list[tuple[str, str, ModelOptions]] = []
 
-    async def complete(self, prompt: str, model: str, options: ModelOptions) -> ModelResponse:
+    async def complete(
+        self, prompt: str, model: str, options: ModelOptions
+    ) -> ModelResponse:
         self.calls.append((prompt, model, options))
         return ModelResponse(
             text=f"{self.name}:{model}",
@@ -225,19 +226,27 @@ class TestBudgetEnvelope:
         assert envelope.halted
 
     def test_eighty_percent_under_downgrade_policy(self) -> None:
-        envelope = BudgetEnvelope(max_cost_usd=1.0, degradation_policy="downgrade", spent_usd=0.80)
+        envelope = BudgetEnvelope(
+            max_cost_usd=1.0, degradation_policy="downgrade", spent_usd=0.80
+        )
         assert envelope.check_pressure() == "downgrade"
 
     def test_eighty_percent_under_pause_policy(self) -> None:
-        envelope = BudgetEnvelope(max_cost_usd=1.0, degradation_policy="pause", spent_usd=0.80)
+        envelope = BudgetEnvelope(
+            max_cost_usd=1.0, degradation_policy="pause", spent_usd=0.80
+        )
         assert envelope.check_pressure() == "pause"
 
     def test_eighty_percent_under_fail_policy_is_ok(self) -> None:
-        envelope = BudgetEnvelope(max_cost_usd=1.0, degradation_policy="fail", spent_usd=0.80)
+        envelope = BudgetEnvelope(
+            max_cost_usd=1.0, degradation_policy="fail", spent_usd=0.80
+        )
         assert envelope.check_pressure() == "ok"
 
     def test_hundred_percent_halts(self) -> None:
-        envelope = BudgetEnvelope(max_cost_usd=1.0, degradation_policy="downgrade", spent_usd=1.0)
+        envelope = BudgetEnvelope(
+            max_cost_usd=1.0, degradation_policy="downgrade", spent_usd=1.0
+        )
         assert envelope.check_pressure() == "halt"
 
     def test_record_accumulates(self) -> None:

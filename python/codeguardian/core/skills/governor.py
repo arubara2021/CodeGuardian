@@ -174,7 +174,9 @@ class SkillGovernor:
                 skill_name,
                 AdmissionVerdict(
                     accepted=False,
-                    reason=(f"strict admission: {len(scan_verdict.warning_findings)} warning(s)"),
+                    reason=(
+                        f"strict admission: {len(scan_verdict.warning_findings)} warning(s)"
+                    ),
                     warning_findings=scan_verdict.warning_findings,
                     scan_result=scan_verdict.scan_result,
                 ),
@@ -321,7 +323,10 @@ class SkillGovernor:
             ):
                 self._library.set_skill_state(skill_name, "retired")
         elif state == "active":
-            if uses >= self._config.trial_runs_before_active * 3 and effectiveness >= 0.7:
+            if (
+                uses >= self._config.trial_runs_before_active * 3
+                and effectiveness >= 0.7
+            ):
                 self._library.set_skill_state(skill_name, "stable")
             elif (
                 uses >= self._config.retire_after_runs
@@ -329,7 +334,8 @@ class SkillGovernor:
             ):
                 self._library.set_skill_state(skill_name, "retired")
         elif state == "stable" and (
-            uses >= self._config.retire_after_runs and effectiveness < self._config.retire_threshold
+            uses >= self._config.retire_after_runs
+            and effectiveness < self._config.retire_threshold
         ):
             self._library.set_skill_state(skill_name, "retired")
 

@@ -28,7 +28,9 @@ def _build_cpg(source: str, path: str = "main.py") -> bytes:
     return _native.build_graph([(path, "python", source)])
 
 
-_SIMPLE_SOURCE = "def helper(x):\n    return x * 2\n\ndef caller():\n    return helper(5)\n"
+_SIMPLE_SOURCE = (
+    "def helper(x):\n    return x * 2\n\ndef caller():\n    return helper(5)\n"
+)
 
 
 _ORPHAN_SOURCE = "def orphan_fn():\n    return 42\n"
@@ -168,7 +170,9 @@ async def test_target_not_found_raises(tmp_path: Path) -> None:
 
 
 class TestCallSiteExtraction:
-    async def test_call_expression_and_argument_map_populated(self, tmp_path: Path) -> None:
+    async def test_call_expression_and_argument_map_populated(
+        self, tmp_path: Path
+    ) -> None:
         (tmp_path / "main.py").write_text(_SIMPLE_SOURCE, encoding="utf-8")
         cpg_bytes = _build_cpg(_SIMPLE_SOURCE)
         result = await BlastAgent().run(

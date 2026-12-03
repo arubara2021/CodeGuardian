@@ -8,7 +8,6 @@ plugin pass. These check that the plugin actually produces work.
 from __future__ import annotations
 
 import pytest
-
 from codeguardian import _native
 from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.plugins import PluginRegistry
@@ -130,7 +129,9 @@ def test_detect_rejects_unknown_extension(
         "cpp",
     ],
 )
-def test_parse_produces_nodes(registry: PluginRegistry, language_name: str, tmp_path) -> None:
+def test_parse_produces_nodes(
+    registry: PluginRegistry, language_name: str, tmp_path
+) -> None:
     barrier = registry.get_language(language_name)
     extension, source = _SAMPLES[language_name]
     sample = tmp_path / f"sample{extension}"
@@ -156,7 +157,9 @@ def test_parse_produces_nodes(registry: PluginRegistry, language_name: str, tmp_
         "cpp",
     ],
 )
-def test_parse_produces_edges(registry: PluginRegistry, language_name: str, tmp_path) -> None:
+def test_parse_produces_edges(
+    registry: PluginRegistry, language_name: str, tmp_path
+) -> None:
     barrier = registry.get_language(language_name)
     extension, source = _SAMPLES[language_name]
     sample = tmp_path / f"sample{extension}"
@@ -208,7 +211,9 @@ def test_generate_test_returns_runner_appropriate_output(
         "cpp",
     ],
 )
-def test_run_tests_raises_not_implemented(registry: PluginRegistry, language_name: str) -> None:
+def test_run_tests_raises_not_implemented(
+    registry: PluginRegistry, language_name: str
+) -> None:
     barrier = registry.get_language(language_name)
     with pytest.raises(CodeGuardianError) as excinfo:
         barrier.call("run_tests", None, "irrelevant")

@@ -11,7 +11,6 @@ those before they reach a runtime path.
 import asyncio
 
 import pytest
-
 from codeguardian.core.errors import (
     Backoff,
     CodeGuardianError,
@@ -70,7 +69,9 @@ def test_codes_module_matches_enum():
 
 def test_every_code_has_a_category():
     for member in ErrorCode:
-        assert member in taxonomy.CATEGORY_MAP, f"{member.value} is missing from CATEGORY_MAP"
+        assert member in taxonomy.CATEGORY_MAP, (
+            f"{member.value} is missing from CATEGORY_MAP"
+        )
 
 
 def test_category_map_values_are_categories():
@@ -80,7 +81,9 @@ def test_category_map_values_are_categories():
 
 def test_every_category_has_a_retry_policy():
     for category in ErrorCategory:
-        assert category in taxonomy.RETRY_POLICY, f"{category.value} is missing from RETRY_POLICY"
+        assert category in taxonomy.RETRY_POLICY, (
+            f"{category.value} is missing from RETRY_POLICY"
+        )
 
 
 def test_retry_policy_values_are_policies():
@@ -174,7 +177,9 @@ def test_codeguardian_error_carries_all_metadata():
 def test_codeguardian_error_copies_details_dict():
     """Mutating the caller's dict after raising must not change the error."""
     source = {"key": "value"}
-    error = CodeGuardianError(code=ErrorCode.SYS_INTERNAL, message="boom", details=source)
+    error = CodeGuardianError(
+        code=ErrorCode.SYS_INTERNAL, message="boom", details=source
+    )
     source["key"] = "changed"
     assert error.details == {"key": "value"}
 
@@ -193,7 +198,9 @@ def test_codeguardian_error_str_contains_code_and_message():
 
 
 def test_codeguardian_error_str_includes_evidence_when_present():
-    error = CodeGuardianError(code=ErrorCode.SYS_INTERNAL, message="boom", evidence="log line 17")
+    error = CodeGuardianError(
+        code=ErrorCode.SYS_INTERNAL, message="boom", evidence="log line 17"
+    )
     assert "log line 17" in str(error)
 
 

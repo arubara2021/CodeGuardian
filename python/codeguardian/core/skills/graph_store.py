@@ -304,7 +304,9 @@ def drop_and_rebuild(
         try:
             frontmatter, _ = _parse_skill_markdown(text, skill_file)
         except CodeGuardianError as exc:
-            logger.warning("Skipping unparseable skill file %s: %s", skill_file, exc.message)
+            logger.warning(
+                "Skipping unparseable skill file %s: %s", skill_file, exc.message
+            )
             continue
         name = frontmatter.get("name")
         if not isinstance(name, str) or not name:
@@ -321,7 +323,8 @@ def drop_and_rebuild(
         logger.warning("Graph build: %s", warning)
 
     skill_nodes = [
-        SkillNode(node_id=name, kind="skill", name=name) for name in sorted(frontmatters.keys())
+        SkillNode(node_id=name, kind="skill", name=name)
+        for name in sorted(frontmatters.keys())
     ]
     capability_names: set[str] = set()
     for edge in edges:

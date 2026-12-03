@@ -9,7 +9,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from codeguardian.core.errors import CodeGuardianError
 from codeguardian.core.prompts import MissingVariableError, render_prompt
 
@@ -20,28 +19,38 @@ SAMPLE_VARS = {
     "target_symbol": "client.request",
     "target_path": "src/agent/client.py",
     "diff": "--- a/src/agent/client.py\n+++ b/src/agent/client.py\n@@ ...",
-    "verifier_verdicts": ("correctness: pass (0.91)\nsecurity: pass (0.88)\ncontract: pass (0.85)"),
+    "verifier_verdicts": (
+        "correctness: pass (0.91)\nsecurity: pass (0.88)\ncontract: pass (0.85)"
+    ),
     "test_results": "12 characterization tests passed on old and new code",
 }
 
 
 @pytest.fixture(scope="module")
 def rendered() -> str:
-    return render_prompt("skill_curator", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT).rendered
+    return render_prompt(
+        "skill_curator", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+    ).rendered
 
 
 class TestSkillCuratorRender:
     def test_renders_without_error(self) -> None:
-        result = render_prompt("skill_curator", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "skill_curator", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.role == "skill_curator"
         assert result.version == "1.0.0"
 
     def test_mode_is_plan(self) -> None:
-        result = render_prompt("skill_curator", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "skill_curator", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.frontmatter.get("mode") == "plan"
 
     def test_role_declared_in_frontmatter(self) -> None:
-        result = render_prompt("skill_curator", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+        result = render_prompt(
+            "skill_curator", "1.0.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
         assert result.frontmatter.get("role") == "skill_curator"
 
     def test_all_variables_substituted(self, rendered: str) -> None:
@@ -133,4 +142,6 @@ class TestSkillCuratorSchemaCompat:
 class TestSkillCuratorLoadErrors:
     def test_unknown_version_raises(self) -> None:
         with pytest.raises(CodeGuardianError):
-            render_prompt("skill_curator", "9.9.9", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+            render_prompt(
+                "skill_curator", "9.9.9", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+            )

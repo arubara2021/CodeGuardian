@@ -46,9 +46,9 @@ timeout 60s cg run "gate recon" --recon-only --quiet >/tmp/gate_recon.txt 2>&1; 
 { [ $rc -eq 0 ] && grep -q "files=" /tmp/gate_recon.txt; } && ok "B5 recon-only local" || bad "B5"
 cg skill inspect __nonexistent__ --json >/dev/null 2>&1
 [ $? -eq 2 ] && ok "B6 domain exit 2" || bad "B6"
-timeout 150s cg run "gate isolation" --target python/codeguardian/version.py 2>/dev/null \
-  | python -c "import sys,json;t=sys.stdin.read();d=json.loads(t[t.index('{'):]);assert d['run_id']==d['projection']['run_id']" \
-  && ok "B15 projection isolation" || bad "B15"
+timeout 150s cg run "gate isolation" --target python/codeguardian/version.py --json 2>/dev/null \
+| python -c "import sys,json;t=sys.stdin.read();d=json.loads(t[t.index('{'):]);assert d['run_id']==d['projection']['run_id']" \
+&& ok "B15 projection isolation" || bad "B15"
 timeout 150s cg run "gate no-target probe" >/tmp/gate_notarget.txt 2>&1; rc=$?
 { [ $rc -eq 2 ] && grep -q "did not resolve" /tmp/gate_notarget.txt; } \
   && ok "B16 fail-closed target" || bad "B16 rc=$rc"

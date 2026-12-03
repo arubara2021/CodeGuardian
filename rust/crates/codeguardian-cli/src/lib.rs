@@ -588,10 +588,18 @@ async fn stream_rpc_run(
 ) -> Result<Value> {
     let mode = opts.output_mode();
     if mode != OutputMode::Human {
+        // Machine-readable modes observe the same terminal state as Human
+        // mode. Only `--detach` returns the start acknowledgement early, so
+        // CI can tell "accepted" apart from "finished" and read a real exit
+        // code. The receiver is dropped at once: nothing is rendered, stdout
+        // stays pure JSON, and the watch loop still runs to terminal because
+        // `start_run` ignores event-send failures.
+        let (tx, rx) = mpsc::unbounded_channel::<RpcStreamEvent>();
+        drop(rx);
         return match method {
-            "run.start" => client.start_run(params, None).await,
-            "run.resume" => client.resume_run(params, None).await,
-            _ => client.call(method, params).await,
+            "run.start" => client.start_run(params, Some(&tx)).await,
+            "run.resume" => client.resume_run(params, Some(&tx)).await,
+            _ => client.call_streaming(method, params, Some(&tx)).await,
         };
     }
     let no_live = opts.no_live;

@@ -115,7 +115,15 @@ impl Layout {
         } else {
             interior
         };
-        Self { width, unicode, mode, interior, gutter, column, two_columns }
+        Self {
+            width,
+            unicode,
+            mode,
+            interior,
+            gutter,
+            column,
+            two_columns,
+        }
     }
 }
 
@@ -142,7 +150,11 @@ fn subcommand_rows(cmd: &Command) -> Vec<SubcommandEntry> {
 /// Render one subcommand cell clamped to `column` columns.
 fn subcommand_cell(entry: &SubcommandEntry, layout: Layout) -> String {
     let mode = layout.mode;
-    let mut left = paint(mode, icon_tint(&entry.name), icon_for(&entry.name, layout.unicode));
+    let mut left = paint(
+        mode,
+        icon_tint(&entry.name),
+        icon_for(&entry.name, layout.unicode),
+    );
     left.push(' ');
     left.push_str(bold(mode));
     left.push_str(&paint(mode, palette::TEXT, &entry.name));
@@ -197,16 +209,26 @@ fn global_option_rows() -> Vec<(&'static str, &'static str)> {
     vec![
         ("--repo", "Workspace root (defaults to current directory)"),
         ("--host / --port", "Daemon bind address"),
-        ("--no-daemon", "Run in-process without the background daemon"),
+        (
+            "--no-daemon",
+            "Run in-process without the background daemon",
+        ),
         ("--no-live", "Append plain lines instead of live updating"),
-        ("--json / --sarif / -q", "Machine-readable or minimal output"),
+        (
+            "--json / --sarif / -q",
+            "Machine-readable or minimal output",
+        ),
         ("--window-size", "Visible stage cards in sliding viewport"),
     ]
 }
 
 fn global_options_block(layout: Layout) -> Vec<String> {
     let mut lines = Vec::with_capacity(MAX_GLOBAL_OPTIONS + 1);
-    let heading = format!("  {}{}", bold(layout.mode), paint(layout.mode, palette::TEXT, "Global options"));
+    let heading = format!(
+        "  {}{}",
+        bold(layout.mode),
+        paint(layout.mode, palette::TEXT, "Global options")
+    );
     lines.push(ansi::pad_to(&heading, layout.width));
     for (flag, about) in global_option_rows().iter().take(MAX_GLOBAL_OPTIONS) {
         let mut line = String::from("    ");
@@ -214,7 +236,10 @@ fn global_options_block(layout: Layout) -> Vec<String> {
         let used = 4 + flag.chars().count() + 2;
         let budget = layout.width.saturating_sub(used);
         line.push_str("  ");
-        line.push_str(&dim_paint(layout.mode, &clip_plain(about, budget, layout.unicode)));
+        line.push_str(&dim_paint(
+            layout.mode,
+            &clip_plain(about, budget, layout.unicode),
+        ));
         lines.push(ansi::pad_to(&line, layout.width));
     }
     lines
@@ -223,7 +248,11 @@ fn global_options_block(layout: Layout) -> Vec<String> {
 fn hairline(layout: Layout) -> String {
     let glyph = if layout.unicode { "─" } else { "-" };
     let mut line = String::from(" ");
-    line.push_str(&paint(layout.mode, palette::SLATE, &glyph.repeat(layout.interior)));
+    line.push_str(&paint(
+        layout.mode,
+        palette::SLATE,
+        &glyph.repeat(layout.interior),
+    ));
     line.push(' ');
     ansi::pad_to(&line, layout.width)
 }
@@ -334,7 +363,11 @@ pub fn plain_help(cmd: &Command) -> String {
         } else {
             format!(" [{}]", aliases.join(", "))
         };
-        out.push_str(&format!("  {:<width$}{alias_chip}  {about}\n", name, width = name_width));
+        out.push_str(&format!(
+            "  {:<width$}{alias_chip}  {about}\n",
+            name,
+            width = name_width
+        ));
     }
     out.push('\n');
     out.push_str("Global options:\n");
@@ -390,7 +423,11 @@ mod tests {
         let lines = compose(&cmd, 120, 10, true, ColorMode::Plain);
         let joined = lines.join("\n");
         for sub in cmd.get_subcommands().filter(|s| !s.is_hide_set()) {
-            assert!(joined.contains(sub.get_name()), "missing {}", sub.get_name());
+            assert!(
+                joined.contains(sub.get_name()),
+                "missing {}",
+                sub.get_name()
+            );
         }
     }
 
@@ -435,7 +472,9 @@ mod tests {
         let cmd = command();
         let lines = compose(&cmd, 140, 60, true, ColorMode::TrueColor);
         assert!(lines.iter().any(|l| l.contains('█')));
-        assert!(lines.iter().any(|l| l.contains(&ansi::fg(ColorMode::TrueColor, palette::SPARK))));
+        assert!(lines
+            .iter()
+            .any(|l| l.contains(&ansi::fg(ColorMode::TrueColor, palette::SPARK))));
     }
 
     #[test]

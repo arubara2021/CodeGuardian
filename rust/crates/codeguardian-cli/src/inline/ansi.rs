@@ -348,10 +348,7 @@ pub fn osc_theme_enabled() -> bool {
 
 /// OSC 11 sequence repainting the terminal background to `rgb`.
 pub fn osc11_background(rgb: Rgb) -> String {
-    format!(
-        "\x1b]11;#{:02x}{:02x}{:02x}{}",
-        rgb.0, rgb.1, rgb.2, OSC_ST
-    )
+    format!("\x1b]11;#{:02x}{:02x}{:02x}{}", rgb.0, rgb.1, rgb.2, OSC_ST)
 }
 
 /// OSC 110 sequence restoring the emulator's default background.
@@ -667,11 +664,7 @@ mod tests {
 
     #[test]
     fn center_line_preserves_sgr_and_plain_purity() {
-        let styled = format!(
-            "{}hi{}",
-            fg(ColorMode::TrueColor, palette::LAVENDER),
-            RESET
-        );
+        let styled = format!("{}hi{}", fg(ColorMode::TrueColor, palette::LAVENDER), RESET);
         let centered = center_line(&styled, 8);
         assert_eq!(display_width(&centered), 8);
         assert!(centered.contains(&fg(ColorMode::TrueColor, palette::LAVENDER)));
@@ -689,7 +682,10 @@ mod tests {
 
     #[test]
     fn clear_scrollback_includes_erase_history_and_respects_plain() {
-        assert_eq!(clear_scrollback(ColorMode::TrueColor), "\x1b[2J\x1b[3J\x1b[H");
+        assert_eq!(
+            clear_scrollback(ColorMode::TrueColor),
+            "\x1b[2J\x1b[3J\x1b[H"
+        );
         assert_eq!(clear_scrollback(ColorMode::Plain), "");
     }
 }

@@ -32,7 +32,12 @@ pub struct Style {
 
 impl Style {
     pub fn new(mode: ColorMode, unicode: bool, width: usize, phase: usize) -> Self {
-        Self { mode, unicode, width, phase }
+        Self {
+            mode,
+            unicode,
+            width,
+            phase,
+        }
     }
 }
 
@@ -47,7 +52,11 @@ pub struct RowExtras {
 }
 
 fn bold(mode: ColorMode) -> &'static str {
-    if mode == ColorMode::Plain { "" } else { "\x1b[1m" }
+    if mode == ColorMode::Plain {
+        ""
+    } else {
+        "\x1b[1m"
+    }
 }
 
 fn paint(mode: ColorMode, rgb: Rgb, text: &str) -> String {
@@ -115,7 +124,11 @@ pub fn step_glyph(state: StepState, unicode: bool, phase: usize) -> (&'static st
         StepState::Done => (if unicode { "✓" } else { "+" }, palette::EMERALD),
         StepState::Failed => (if unicode { "✗" } else { "x" }, palette::CORAL),
         StepState::Running => (
-            if unicode { SPINNER[phase % SPINNER.len()] } else { ">" },
+            if unicode {
+                SPINNER[phase % SPINNER.len()]
+            } else {
+                ">"
+            },
             palette::LAVENDER,
         ),
         StepState::Cancelled => (if unicode { "⊘" } else { "-" }, palette::TEXT_MUTED),
@@ -148,7 +161,11 @@ pub fn header(state: &InlineState, style: Style) -> String {
     left.push(' ');
     left.push_str(bold(mode));
     left.push_str(&paint(mode, palette::TEXT, "codeguardian"));
-    left.push_str(&paint(mode, palette::TEXT_MUTED, concat!(" v", env!("CARGO_PKG_VERSION"))));
+    left.push_str(&paint(
+        mode,
+        palette::TEXT_MUTED,
+        concat!(" v", env!("CARGO_PKG_VERSION")),
+    ));
 
     let mut right: Vec<String> = Vec::new();
     if let Some(ms) = state.context.daemon_latency_ms {
@@ -159,8 +176,19 @@ pub fn header(state: &InlineState, style: Style) -> String {
             paint(mode, palette::SKY, &format!("daemon {ms:.1}ms"))
         ));
     }
-    if let Some(posture) = state.context.posture.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        right.push(pill(mode, palette::CANVAS, palette::AMBER, &posture.to_ascii_lowercase()));
+    if let Some(posture) = state
+        .context
+        .posture
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        right.push(pill(
+            mode,
+            palette::CANVAS,
+            palette::AMBER,
+            &posture.to_ascii_lowercase(),
+        ));
     }
 
     let join = |segs: &[String]| segs.join("  ");
@@ -191,7 +219,13 @@ pub fn divider(style: Style) -> String {
 fn recon_payload(state: &InlineState, style: Style) -> String {
     let mode = style.mode;
     let mut parts: Vec<String> = Vec::new();
-    if let Some(target) = state.context.target.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(target) = state
+        .context
+        .target
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         let clipped: String = if target.chars().count() > TARGET_MAX {
             let mut s: String = target.chars().take(TARGET_MAX - 1).collect();
             s.push('…');
@@ -202,15 +236,29 @@ fn recon_payload(state: &InlineState, style: Style) -> String {
         parts.push(pill(mode, palette::CANVAS, palette::LAVENDER, &clipped));
     }
     let band = state.context.band.as_deref().unwrap_or("proceed");
-    let show_band = matches!(band.trim().to_ascii_lowercase().as_str(), "review" | "block");
+    let show_band = matches!(
+        band.trim().to_ascii_lowercase().as_str(),
+        "review" | "block"
+    );
     if let Some(score) = state.context.risk_score.filter(|s| *s > 0.0) {
         let tint = band_tint(band);
-        parts.push(progress::mini_bar((score / 100.0).clamp(0.0, 1.0), 8, tint, mode, style.unicode));
+        parts.push(progress::mini_bar(
+            (score / 100.0).clamp(0.0, 1.0),
+            8,
+            tint,
+            mode,
+            style.unicode,
+        ));
         parts.push(paint(mode, tint, &format!("{score:.1}")));
     }
     if show_band {
         let tint = band_tint(band);
-        parts.push(pill(mode, palette::CANVAS, tint, &band.to_ascii_uppercase()));
+        parts.push(pill(
+            mode,
+            palette::CANVAS,
+            tint,
+            &band.to_ascii_uppercase(),
+        ));
     }
     parts.join("  ")
 }
@@ -264,7 +312,12 @@ fn swarm_payload(state: &InlineState, style: Style) -> String {
     paint(style.mode, palette::TEXT_DIM, &format!("{workers} workers"))
 }
 
-fn stage_payload(stage: &StageRow, state: &InlineState, extras: &RowExtras, style: Style) -> String {
+fn stage_payload(
+    stage: &StageRow,
+    state: &InlineState,
+    extras: &RowExtras,
+    style: Style,
+) -> String {
     match stage.key.as_str() {
         "recon" => recon_payload(state, style),
         "blast" => blast_payload(extras, style),
@@ -304,7 +357,11 @@ pub fn stage_row(
             right.push(paint(mode, palette::TEXT_MUTED, "cost pending"));
         }
         if stage.state == StepState::Running {
-            right.push(paint(mode, palette::TEXT_MUTED, &format_ms(state.elapsed_ms)));
+            right.push(paint(
+                mode,
+                palette::TEXT_MUTED,
+                &format_ms(state.elapsed_ms),
+            ));
         }
     }
     if stage.state != StepState::Running {
@@ -320,14 +377,20 @@ fn activity_dots(phase: usize, unicode: bool) -> String {
         return ".".repeat((phase % 3) + 1);
     }
     let active = phase % 3;
-    (0..3).map(|idx| if idx == active { '●' } else { '·' }).collect()
+    (0..3)
+        .map(|idx| if idx == active { '●' } else { '·' })
+        .collect()
 }
 
 /// One concurrent worker branch beneath the swarm row.
 pub fn worker_row(worker: &WorkerRow, prefix: &str, is_last: bool, style: Style) -> String {
     let mode = style.mode;
     let (glyph, tint) = step_glyph(worker.state, style.unicode, style.phase);
-    let mut left = paint(mode, palette::SLATE, &format!("{prefix}{}", connector(is_last, style.unicode)));
+    let mut left = paint(
+        mode,
+        palette::SLATE,
+        &format!("{prefix}{}", connector(is_last, style.unicode)),
+    );
     left.push_str(&paint(mode, tint, glyph));
     left.push(' ');
     left.push_str(bold(mode));
@@ -342,14 +405,22 @@ pub fn worker_row(worker: &WorkerRow, prefix: &str, is_last: bool, style: Style)
     let mut right: Vec<String> = Vec::new();
     match worker.state {
         StepState::Done | StepState::Failed => {
-            let bar_tint = if worker.state == StepState::Done { palette::EMERALD } else { palette::CORAL };
+            let bar_tint = if worker.state == StepState::Done {
+                palette::EMERALD
+            } else {
+                palette::CORAL
+            };
             right.push(progress::mini_bar(1.0, 4, bar_tint, mode, style.unicode));
             if let Some(ms) = worker.duration_ms {
                 right.push(paint(mode, palette::TEXT_MUTED, &format_ms(ms)));
             }
         }
         StepState::Running => {
-            right.push(paint(mode, palette::LAVENDER, &activity_dots(style.phase, style.unicode)));
+            right.push(paint(
+                mode,
+                palette::LAVENDER,
+                &activity_dots(style.phase, style.unicode),
+            ));
             right.push(paint(mode, palette::LAVENDER, "live"));
         }
         _ => {}
@@ -362,14 +433,26 @@ pub fn error_rows(err: &ErrorView, prefix: &str, style: Style) -> Vec<String> {
     let mode = style.mode;
     let mark = if style.unicode { "✗" } else { "x" };
     let mut line = paint(mode, palette::SLATE, prefix);
-    line.push_str(&paint(mode, palette::CORAL, &format!("{mark} {}", err.code)));
+    line.push_str(&paint(
+        mode,
+        palette::CORAL,
+        &format!("{mark} {}", err.code),
+    ));
     line.push(' ');
     line.push_str(&paint(mode, palette::TEXT_DIM, first_line(&err.message)));
     let mut out = vec![ansi::pad_to(&ansi::fit(&line, style.width), style.width)];
-    if let Some(action) = err.suggested_action.as_deref().filter(|s| !s.trim().is_empty()) {
+    if let Some(action) = err
+        .suggested_action
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+    {
         let arrow = if style.unicode { "→" } else { "->" };
         let mut hint = paint(mode, palette::SLATE, prefix);
-        hint.push_str(&paint(mode, palette::TEXT_MUTED, &format!("{arrow} {}", first_line(action))));
+        hint.push_str(&paint(
+            mode,
+            palette::TEXT_MUTED,
+            &format!("{arrow} {}", first_line(action)),
+        ));
         out.push(ansi::pad_to(&ansi::fit(&hint, style.width), style.width));
     }
     out
@@ -387,7 +470,11 @@ pub fn interrupt_rows(intr: &InterruptView, prefix: &str, style: Style) -> Vec<S
     line.push(' ');
     line.push_str(&paint(mode, palette::TEXT, first_line(&intr.prompt)));
     let mut hint = paint(mode, palette::SLATE, prefix);
-    hint.push_str(&paint(mode, palette::TEXT_MUTED, "cg resume --approve | cg resume --reject"));
+    hint.push_str(&paint(
+        mode,
+        palette::TEXT_MUTED,
+        "cg resume --approve | cg resume --reject",
+    ));
     vec![
         ansi::pad_to(&ansi::fit(&line, style.width), style.width),
         ansi::pad_to(&ansi::fit(&hint, style.width), style.width),
@@ -409,7 +496,11 @@ pub fn summary_line(state: &InlineState, style: Style, final_frame: bool) -> Str
         let mut seg = paint(mode, tint, &format!("{glyph} {}", state.status));
         if state.elapsed_ms > 0 {
             seg.push_str("  ");
-            seg.push_str(&paint(mode, palette::TEXT_MUTED, &format_ms(state.elapsed_ms)));
+            seg.push_str(&paint(
+                mode,
+                palette::TEXT_MUTED,
+                &format_ms(state.elapsed_ms),
+            ));
         }
         if let Some(cost) = state.cost.total_usd {
             seg.push_str("  ");
@@ -427,9 +518,16 @@ pub fn seal_line(state: &InlineState, style: Style) -> Option<String> {
     if !state.sealed {
         return None;
     }
-    let run_chip = state.run_id.as_deref().map(|id| format!(" · run_id={id}")).unwrap_or_default();
+    let run_chip = state
+        .run_id
+        .as_deref()
+        .map(|id| format!(" · run_id={id}"))
+        .unwrap_or_default();
     let text = format!("audit log sealed{run_chip}");
-    Some(ansi::pad_to(&paint(style.mode, palette::TEXT_MUTED, &text), style.width))
+    Some(ansi::pad_to(
+        &paint(style.mode, palette::TEXT_MUTED, &text),
+        style.width,
+    ))
 }
 
 /// Compose the full inline frame beneath the user's command.
@@ -560,7 +658,13 @@ mod tests {
     fn every_frame_line_fits_the_terminal() {
         let state = sample();
         for width in [24usize, 48, 80, 120] {
-            let frame = compose_frame(&state, RowExtras::default(), None, style(width, ColorMode::TrueColor), false);
+            let frame = compose_frame(
+                &state,
+                RowExtras::default(),
+                None,
+                style(width, ColorMode::TrueColor),
+                false,
+            );
             assert!(!frame.is_empty());
             for line in frame {
                 assert_eq!(ansi::display_width(&line), width);
@@ -570,7 +674,13 @@ mod tests {
 
     #[test]
     fn plain_frame_contains_no_escape_sequences() {
-        let frame = compose_frame(&sample(), RowExtras::default(), None, style(80, ColorMode::Plain), false);
+        let frame = compose_frame(
+            &sample(),
+            RowExtras::default(),
+            None,
+            style(80, ColorMode::Plain),
+            false,
+        );
         for line in frame {
             assert!(!line.contains('\x1b'));
         }
@@ -578,7 +688,13 @@ mod tests {
 
     #[test]
     fn absent_extras_render_no_fabricated_payload() {
-        let frame = compose_frame(&sample(), RowExtras::default(), None, style(100, ColorMode::Plain), false);
+        let frame = compose_frame(
+            &sample(),
+            RowExtras::default(),
+            None,
+            style(100, ColorMode::Plain),
+            false,
+        );
         let joined = frame.join("\n");
         assert!(!joined.contains("crates"));
         assert!(!joined.contains("files"));
@@ -626,7 +742,13 @@ mod tests {
         let mut state = sample();
         state.context.risk_score = Some(0.0);
         state.context.band = Some("proceed".to_string());
-        let frame = compose_frame(&state, RowExtras::default(), None, style(120, ColorMode::Plain), false);
+        let frame = compose_frame(
+            &state,
+            RowExtras::default(),
+            None,
+            style(120, ColorMode::Plain),
+            false,
+        );
         assert!(!frame.join("\n").contains("PROCEED"));
     }
 
@@ -644,7 +766,13 @@ mod tests {
     #[test]
     fn diff_card_rendered_under_swarm_when_supplied() {
         let excerpt = diff::parse_excerpt("@@ -1,1 +1,1 @@\n-old line\n+new line\n", 4);
-        let frame = compose_frame(&sample(), RowExtras::default(), Some(&excerpt), style(100, ColorMode::Plain), false);
+        let frame = compose_frame(
+            &sample(),
+            RowExtras::default(),
+            Some(&excerpt),
+            style(100, ColorMode::Plain),
+            false,
+        );
         let joined = frame.join("\n");
         assert!(joined.contains("+ new line"));
         assert!(joined.contains("- old line"));
@@ -652,7 +780,13 @@ mod tests {
 
     #[test]
     fn tree_rows_carry_no_background_fill() {
-        let frame = compose_frame(&sample(), RowExtras::default(), None, style(100, ColorMode::TrueColor), false);
+        let frame = compose_frame(
+            &sample(),
+            RowExtras::default(),
+            None,
+            style(100, ColorMode::TrueColor),
+            false,
+        );
         for line in &frame {
             let plain = ansi::strip_ansi(line);
             if plain.contains("recon") || plain.contains("blast") || plain.contains("swarm") {
@@ -666,8 +800,17 @@ mod tests {
 
     #[test]
     fn timings_are_flush_right_and_workers_are_nested() {
-        let frame = compose_frame(&sample(), RowExtras::default(), None, style(90, ColorMode::Plain), false);
-        let recon = frame.iter().find(|l| l.contains("recon")).expect("recon row present");
+        let frame = compose_frame(
+            &sample(),
+            RowExtras::default(),
+            None,
+            style(90, ColorMode::Plain),
+            false,
+        );
+        let recon = frame
+            .iter()
+            .find(|l| l.contains("recon"))
+            .expect("recon row present");
         assert!(recon.trim_end().ends_with("12ms"));
         assert!(frame.iter().any(|l| l.contains("├──") || l.contains("╰──")));
         assert!(frame.iter().any(|l| l.contains("live")));

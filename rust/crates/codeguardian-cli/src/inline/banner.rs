@@ -20,8 +20,7 @@ const GLYPH_ROWS: usize = 8;
 /// Blank columns inserted between glyphs for optical spacing.
 const SPACING: usize = 1;
 /// Pixel columns occupied by the default wordmark including spacing.
-const BANNER_W: usize =
-    DEFAULT_WORDMARK.len() * GLYPH_W + (DEFAULT_WORDMARK.len() - 1) * SPACING;
+const BANNER_W: usize = DEFAULT_WORDMARK.len() * GLYPH_W + (DEFAULT_WORDMARK.len() - 1) * SPACING;
 /// Narrowest terminal that earns the full pixel banner (block must fit).
 const FULL_MIN: usize = BANNER_W;
 /// Narrowest terminal that earns the single-line gradient mark.
@@ -34,32 +33,84 @@ type Glyph = [u8; 8];
 /// space so arbitrary input can never panic or widen the banner unexpectedly.
 fn glyph(ch: char) -> Glyph {
     match ch {
-        'A' => [0b0111110, 0b1100011, 0b1100011, 0b1111111, 0b1100011, 0b1100011, 0b1100011, 0b1100011],
-        'B' => [0b1111110, 0b1100011, 0b1100011, 0b1111110, 0b1100011, 0b1100011, 0b1100011, 0b1111110],
-        'C' => [0b0111110, 0b1100011, 0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1100011, 0b0111110],
-        'D' => [0b1111110, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1111110],
-        'E' => [0b1111111, 0b1100000, 0b1100000, 0b1111110, 0b1100000, 0b1100000, 0b1100000, 0b1111111],
-        'F' => [0b1111111, 0b1100000, 0b1100000, 0b1111110, 0b1100000, 0b1100000, 0b1100000, 0b1100000],
-        'G' => [0b0111110, 0b1100011, 0b1100000, 0b1101111, 0b1100011, 0b1100011, 0b1100011, 0b0111110],
-        'H' => [0b1100011, 0b1100011, 0b1100011, 0b1111111, 0b1100011, 0b1100011, 0b1100011, 0b1100011],
-        'I' => [0b1111111, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b1111111],
-        'J' => [0b0011111, 0b0000110, 0b0000110, 0b0000110, 0b0000110, 0b1100110, 0b1100110, 0b0111100],
-        'K' => [0b1100011, 0b1100110, 0b1101100, 0b1111000, 0b1101100, 0b1100110, 0b1100011, 0b1100011],
-        'L' => [0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1111111],
-        'M' => [0b1100011, 0b1110111, 0b1111111, 0b1101011, 0b1100011, 0b1100011, 0b1100011, 0b1100011],
-        'N' => [0b1100011, 0b1110011, 0b1111011, 0b1101111, 0b1100111, 0b1100011, 0b1100011, 0b1100011],
-        'O' => [0b0111110, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b0111110],
-        'P' => [0b1111110, 0b1100011, 0b1100011, 0b1111110, 0b1100000, 0b1100000, 0b1100000, 0b1100000],
-        'Q' => [0b0111110, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1101011, 0b1100110, 0b0111011],
-        'R' => [0b1111110, 0b1100011, 0b1100011, 0b1111110, 0b1101100, 0b1100110, 0b1100011, 0b1100011],
-        'S' => [0b0111111, 0b1100000, 0b1100000, 0b0111110, 0b0000011, 0b0000011, 0b0000011, 0b1111110],
-        'T' => [0b1111111, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b0011000],
-        'U' => [0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b0111110],
-        'V' => [0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b0110110, 0b0110110, 0b0011000],
-        'W' => [0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1101011, 0b1111111, 0b1110111, 0b1100011],
-        'X' => [0b1100011, 0b1100011, 0b0110110, 0b0011000, 0b0011000, 0b0110110, 0b1100011, 0b1100011],
-        'Y' => [0b1100011, 0b1100011, 0b0110110, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b0011000],
-        'Z' => [0b1111111, 0b0000011, 0b0000110, 0b0011000, 0b0110000, 0b1100000, 0b1100000, 0b1111111],
+        'A' => [
+            0b0111110, 0b1100011, 0b1100011, 0b1111111, 0b1100011, 0b1100011, 0b1100011, 0b1100011,
+        ],
+        'B' => [
+            0b1111110, 0b1100011, 0b1100011, 0b1111110, 0b1100011, 0b1100011, 0b1100011, 0b1111110,
+        ],
+        'C' => [
+            0b0111110, 0b1100011, 0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1100011, 0b0111110,
+        ],
+        'D' => [
+            0b1111110, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1111110,
+        ],
+        'E' => [
+            0b1111111, 0b1100000, 0b1100000, 0b1111110, 0b1100000, 0b1100000, 0b1100000, 0b1111111,
+        ],
+        'F' => [
+            0b1111111, 0b1100000, 0b1100000, 0b1111110, 0b1100000, 0b1100000, 0b1100000, 0b1100000,
+        ],
+        'G' => [
+            0b0111110, 0b1100011, 0b1100000, 0b1101111, 0b1100011, 0b1100011, 0b1100011, 0b0111110,
+        ],
+        'H' => [
+            0b1100011, 0b1100011, 0b1100011, 0b1111111, 0b1100011, 0b1100011, 0b1100011, 0b1100011,
+        ],
+        'I' => [
+            0b1111111, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b1111111,
+        ],
+        'J' => [
+            0b0011111, 0b0000110, 0b0000110, 0b0000110, 0b0000110, 0b1100110, 0b1100110, 0b0111100,
+        ],
+        'K' => [
+            0b1100011, 0b1100110, 0b1101100, 0b1111000, 0b1101100, 0b1100110, 0b1100011, 0b1100011,
+        ],
+        'L' => [
+            0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1111111,
+        ],
+        'M' => [
+            0b1100011, 0b1110111, 0b1111111, 0b1101011, 0b1100011, 0b1100011, 0b1100011, 0b1100011,
+        ],
+        'N' => [
+            0b1100011, 0b1110011, 0b1111011, 0b1101111, 0b1100111, 0b1100011, 0b1100011, 0b1100011,
+        ],
+        'O' => [
+            0b0111110, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b0111110,
+        ],
+        'P' => [
+            0b1111110, 0b1100011, 0b1100011, 0b1111110, 0b1100000, 0b1100000, 0b1100000, 0b1100000,
+        ],
+        'Q' => [
+            0b0111110, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1101011, 0b1100110, 0b0111011,
+        ],
+        'R' => [
+            0b1111110, 0b1100011, 0b1100011, 0b1111110, 0b1101100, 0b1100110, 0b1100011, 0b1100011,
+        ],
+        'S' => [
+            0b0111111, 0b1100000, 0b1100000, 0b0111110, 0b0000011, 0b0000011, 0b0000011, 0b1111110,
+        ],
+        'T' => [
+            0b1111111, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b0011000,
+        ],
+        'U' => [
+            0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b0111110,
+        ],
+        'V' => [
+            0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b0110110, 0b0110110, 0b0011000,
+        ],
+        'W' => [
+            0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1101011, 0b1111111, 0b1110111, 0b1100011,
+        ],
+        'X' => [
+            0b1100011, 0b1100011, 0b0110110, 0b0011000, 0b0011000, 0b0110110, 0b1100011, 0b1100011,
+        ],
+        'Y' => [
+            0b1100011, 0b1100011, 0b0110110, 0b0011000, 0b0011000, 0b0011000, 0b0011000, 0b0011000,
+        ],
+        'Z' => [
+            0b1111111, 0b0000011, 0b0000110, 0b0011000, 0b0110000, 0b1100000, 0b1100000, 0b1111111,
+        ],
         _ => [0; 8],
     }
 }
@@ -193,7 +244,12 @@ fn compact_line(text: &str, unicode: bool, mode: ColorMode) -> String {
         } else {
             idx as f64 / last as f64
         };
-        out.push_str(&tinted(mode, ansi::banner_gradient(t), &ch.to_string(), true));
+        out.push_str(&tinted(
+            mode,
+            ansi::banner_gradient(t),
+            &ch.to_string(),
+            true,
+        ));
     }
     out
 }
@@ -211,11 +267,18 @@ fn wordmark_line(text: &str, mode: ColorMode) -> String {
 /// yield a single line.
 pub fn banner(text: &str, width: usize, unicode: bool, mode: ColorMode) -> Vec<String> {
     let trimmed = text.trim();
-    let label = if trimmed.is_empty() { DEFAULT_WORDMARK } else { trimmed };
+    let label = if trimmed.is_empty() {
+        DEFAULT_WORDMARK
+    } else {
+        trimmed
+    };
     match tier_for(width, unicode, mode) {
         BannerTier::Full => {
             let mut out = Vec::with_capacity(GLYPH_ROWS + 1);
-            out.push(center(&tinted(mode, palette::SPARK, spark_glyph(unicode), false), width));
+            out.push(center(
+                &tinted(mode, palette::SPARK, spark_glyph(unicode), false),
+                width,
+            ));
             for row in pixel_rows(label, mode) {
                 out.push(center(&row, width));
             }
@@ -249,11 +312,26 @@ mod tests {
     #[test]
     fn tier_selection_never_selects_an_overwide_block() {
         assert_eq!(tier_for(120, true, ColorMode::TrueColor), BannerTier::Full);
-        assert_eq!(tier_for(BANNER_W, true, ColorMode::TrueColor), BannerTier::Full);
-        assert_eq!(tier_for(BANNER_W - 1, true, ColorMode::TrueColor), BannerTier::Compact);
-        assert_eq!(tier_for(60, true, ColorMode::TrueColor), BannerTier::Compact);
-        assert_eq!(tier_for(15, true, ColorMode::TrueColor), BannerTier::Wordmark);
-        assert_eq!(tier_for(120, false, ColorMode::TrueColor), BannerTier::Compact);
+        assert_eq!(
+            tier_for(BANNER_W, true, ColorMode::TrueColor),
+            BannerTier::Full
+        );
+        assert_eq!(
+            tier_for(BANNER_W - 1, true, ColorMode::TrueColor),
+            BannerTier::Compact
+        );
+        assert_eq!(
+            tier_for(60, true, ColorMode::TrueColor),
+            BannerTier::Compact
+        );
+        assert_eq!(
+            tier_for(15, true, ColorMode::TrueColor),
+            BannerTier::Wordmark
+        );
+        assert_eq!(
+            tier_for(120, false, ColorMode::TrueColor),
+            BannerTier::Compact
+        );
         assert_eq!(tier_for(120, true, ColorMode::Plain), BannerTier::Wordmark);
     }
 

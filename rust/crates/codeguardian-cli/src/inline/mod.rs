@@ -320,7 +320,11 @@ mod tests {
     fn renderer(live: bool) -> InlineRenderer {
         InlineRenderer::with_capabilities(
             Capabilities {
-                color: if live { ColorMode::TrueColor } else { ColorMode::Plain },
+                color: if live {
+                    ColorMode::TrueColor
+                } else {
+                    ColorMode::Plain
+                },
                 unicode: true,
                 live,
             },
@@ -402,7 +406,10 @@ mod tests {
     fn set_extras_marks_frame_dirty() {
         let mut r = renderer(true);
         r.dirty = false;
-        r.set_extras(rows::RowExtras { blast_crates: Some(3), ..Default::default() });
+        r.set_extras(rows::RowExtras {
+            blast_crates: Some(3),
+            ..Default::default()
+        });
         assert!(r.dirty);
         r.finished = true;
     }

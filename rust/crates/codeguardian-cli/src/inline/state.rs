@@ -46,7 +46,7 @@ pub struct SlotFacts {
     pub attempt: u32,
     pub duration_ms: Option<u64>,
     pub summary: Option<String>,
-#[allow(dead_code)]
+    #[allow(dead_code)]
     pub error_code: Option<String>,
 }
 

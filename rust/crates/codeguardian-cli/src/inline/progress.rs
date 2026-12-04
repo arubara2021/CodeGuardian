@@ -81,7 +81,11 @@ pub fn rail(
         let is_partial = col == full && partial.is_some();
         let is_filled = col < full || is_partial;
         if notches.contains(&col) {
-            let tint = if is_filled { palette::CANVAS } else { notch_off };
+            let tint = if is_filled {
+                palette::CANVAS
+            } else {
+                notch_off
+            };
             push_color(&mut out, mode, tint, &mut last);
             out.push_str(cut);
             continue;
@@ -255,7 +259,11 @@ mod tests {
         (0..n)
             .map(|i| GatePill {
                 index: i + 1,
-                state: if i == 0 { StepState::Done } else { StepState::Pending },
+                state: if i == 0 {
+                    StepState::Done
+                } else {
+                    StepState::Pending
+                },
             })
             .collect()
     }
@@ -339,7 +347,13 @@ mod tests {
     #[test]
     fn mini_bar_and_progress_line_respect_width() {
         assert_eq!(
-            ansi::display_width(&mini_bar(1.0, 4, palette::EMERALD, ColorMode::TrueColor, true)),
+            ansi::display_width(&mini_bar(
+                1.0,
+                4,
+                palette::EMERALD,
+                ColorMode::TrueColor,
+                true
+            )),
             4
         );
         let view = ProgressView {

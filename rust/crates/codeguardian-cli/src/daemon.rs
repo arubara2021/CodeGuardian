@@ -15,8 +15,11 @@ use crate::cli::{DaemonAction, GlobalOpts, OutputMode};
 use crate::rpc::DaemonRpcClient;
 
 const DEFAULT_RPC_PATH: &str = "/rpc";
-const TCP_PROBE_TIMEOUT: Duration = Duration::from_millis(250);
-const SPAWN_READY_TIMEOUT: Duration = Duration::from_secs(12);
+const TCP_PROBE_TIMEOUT: Duration = Duration::from_millis(1_000);
+/// Default startup-readiness budget. A cold Python start on a Windows-mounted
+/// filesystem can exceed ten seconds; operators raise this with
+/// `CODEGUARDIAN_DAEMON_READY_TIMEOUT_S` without rebuilding.
+const SPAWN_READY_TIMEOUT: Duration = Duration::from_secs(60);
 const LOCKFILE_SYNC_TIMEOUT: Duration = Duration::from_secs(5);
 const SHUTDOWN_GRACE_TIMEOUT: Duration = Duration::from_secs(4);
 
@@ -272,7 +275,7 @@ pub async fn inspect_daemon_health(opts: &GlobalOpts) -> DaemonHealth {
     let stale_lockfile = pid.is_some() && !pid_alive && !reachable;
 
     DaemonHealth {
-        running: pid_alive || reachable,
+        running: pid_alive || (pid.is_some() && reachable),
         reachable,
         pid,
         host,
@@ -351,6 +354,7 @@ fn build_daemon_command(
     lock_path: &Path,
     db_path: &Path,
     auto_spawned: bool,
+    persistent: bool,
 ) -> Command {
     let python_bin = resolve_python_executable(repo_root);
     let mut cmd = Command::new(&python_bin);
@@ -369,7 +373,10 @@ fn build_daemon_command(
         &db_path.display().to_string(),
     ])
     .current_dir(repo_root);
-    if auto_spawned {
+    // An explicitly started or restarted daemon is persistent: only implicit
+    // auto-spawns carry the idle watchdog, so `cg daemon start` survives an
+    // idle terminal instead of exiting after five minutes.
+    if auto_spawned && !persistent {
         cmd.args(["--auto-spawned", "--idle-timeout", "300"]);
     }
 
@@ -387,32 +394,93 @@ fn build_daemon_command(
     cmd
 }
 
-/// Wait briefly after TCP bind for the Python daemon to atomically flush `daemon.json` with its token.
-async fn wait_for_lockfile(lock_path: &Path, max_wait: Duration) -> Option<DaemonLockfile> {
-    let deadline = Instant::now() + max_wait;
-    while Instant::now() < deadline {
-        if let Some(lock) = read_lockfile(lock_path) {
-            if lock.bearer_token().is_some() {
-                return Some(lock);
-            }
-        }
-        sleep(Duration::from_millis(25)).await;
+/// Resolve the startup-readiness budget, honoring `CODEGUARDIAN_DAEMON_READY_TIMEOUT_S`.
+fn daemon_ready_timeout() -> Duration {
+    std::env::var("CODEGUARDIAN_DAEMON_READY_TIMEOUT_S")
+        .ok()
+        .and_then(|raw| raw.trim().parse::<u64>().ok())
+        .filter(|secs| *secs > 0)
+        .map(Duration::from_secs)
+        .unwrap_or(SPAWN_READY_TIMEOUT)
+}
+
+/// True once the spawned child has exited (reaped) or is no longer alive.
+fn spawned_child_exited(child: &mut std::process::Child) -> bool {
+    match child.try_wait() {
+        Ok(Some(_)) => true,
+        Ok(None) | Err(_) => !is_pid_alive(child.id()),
     }
-    read_lockfile(lock_path).filter(|lock| lock.bearer_token().is_some())
 }
 
 /// Spawn the headless Python WebSocket daemon detached in the background and wait for readiness.
-pub async fn ensure_daemon_running(opts: &GlobalOpts) -> Result<DaemonHealth> {
+///
+/// `persistent` marks an explicit operator `start`/`restart`; such a daemon
+/// never carries the idle watchdog. Implicit RPC auto-spawns pass `false`.
+/// Readiness adopts whichever live daemon owns the lockfile, so a slow or
+/// already-booting daemon is never raced by a second spawn.
+pub async fn ensure_daemon_running(opts: &GlobalOpts, persistent: bool) -> Result<DaemonHealth> {
     let current = inspect_daemon_health(opts).await;
-    if current.reachable {
+    if current.running && current.reachable {
         return Ok(current);
     }
-
     let lock_path = opts.resolved_lockfile();
     if current.stale_lockfile {
         remove_lockfile(&lock_path);
     }
+    // A live lockfile owner that is still booting is adopted, not duplicated.
+    if let Some(lock) = read_lockfile(&lock_path) {
+        if lock.bearer_token().is_some() && is_pid_alive(lock.pid) {
+            let host = lock.resolved_host(&opts.host);
+            let deadline = Instant::now() + daemon_ready_timeout();
+            while Instant::now() < deadline {
+                if probe_tcp(&host, lock.port, Duration::from_millis(300)).await {
+                    return Ok(inspect_daemon_health(opts).await);
+                }
+                sleep(Duration::from_millis(120)).await;
+            }
+            let tail = read_log_tail(&daemon_log_path(), 15);
+            bail!(
+                "Daemon pid {} owns {} but did not become reachable on {}:{}.\nRecent log:\n{tail}",
+                lock.pid,
+                lock_path.display(),
+                host,
+                lock.port
+            );
+        }
+    }
 
+    // A live lockfile owner is adopted, never duplicated. A bare TCP listener
+    // without a lockfile is a foreign process, not our daemon.
+    if let Some(lock) = read_lockfile(&lock_path) {
+        if lock.bearer_token().is_some() && is_pid_alive(lock.pid) {
+            let host = lock.resolved_host(&opts.host);
+            let deadline = Instant::now() + daemon_ready_timeout();
+            while Instant::now() < deadline {
+                if probe_tcp(&host, lock.port, Duration::from_millis(300)).await {
+                    return Ok(inspect_daemon_health(opts).await);
+                }
+                sleep(Duration::from_millis(120)).await;
+            }
+            let tail = read_log_tail(&daemon_log_path(), 15);
+            bail!(
+                "Daemon pid {} owns {} but did not become reachable on {}:{}.
+Recent log:
+{tail}",
+                lock.pid,
+                lock_path.display(),
+                host,
+                lock.port
+            );
+        }
+    }
+    if probe_tcp(&opts.host, opts.port, Duration::from_millis(300)).await {
+        bail!(
+            "port {}:{} is already in use by another process (no CodeGuardian lockfile at {}); stop that process or pass --port",
+            opts.host,
+            opts.port,
+            lock_path.display()
+        );
+    }
     let repo_root = fs::canonicalize(&opts.repo).unwrap_or_else(|_| opts.repo.clone());
     let db_path = opts.resolved_db_path();
     let log_path = daemon_log_path();
@@ -428,7 +496,7 @@ pub async fn ensure_daemon_running(opts: &GlobalOpts) -> Result<DaemonHealth> {
         .with_context(|| format!("failed to open daemon log {}", log_path.display()))?;
     let err_file = log_file.try_clone()?;
 
-    let mut cmd = build_daemon_command(opts, &repo_root, &lock_path, &db_path, true);
+    let mut cmd = build_daemon_command(opts, &repo_root, &lock_path, &db_path, true, persistent);
     cmd.stdin(Stdio::null())
         .stdout(Stdio::from(log_file))
         .stderr(Stdio::from(err_file));
@@ -453,7 +521,7 @@ pub async fn ensure_daemon_running(opts: &GlobalOpts) -> Result<DaemonHealth> {
         cmd.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
     }
 
-    let child = cmd.spawn().with_context(|| {
+    let mut child = cmd.spawn().with_context(|| {
         format!(
             "failed to spawn Python daemon using `{}` (see {})",
             resolve_python_executable(&repo_root).display(),
@@ -462,44 +530,43 @@ pub async fn ensure_daemon_running(opts: &GlobalOpts) -> Result<DaemonHealth> {
     })?;
 
     let spawned_pid = child.id();
-    let deadline = Instant::now() + SPAWN_READY_TIMEOUT;
-
-    while Instant::now() < deadline {
-        if probe_tcp(&opts.host, opts.port, Duration::from_millis(150)).await {
-            if wait_for_lockfile(&lock_path, LOCKFILE_SYNC_TIMEOUT)
-                .await
-                .is_none()
-            {
+    let deadline = Instant::now() + daemon_ready_timeout();
+    let mut exit_grace: Option<Instant> = None;
+    loop {
+        if let Some(lock) = read_lockfile(&lock_path) {
+            if lock.bearer_token().is_some() && is_pid_alive(lock.pid) {
+                let host = lock.resolved_host(&opts.host);
+                if probe_tcp(&host, lock.port, Duration::from_millis(300)).await {
+                    return Ok(inspect_daemon_health(opts).await);
+                }
+            }
+        }
+        if spawned_child_exited(&mut child) {
+            let grace = *exit_grace.get_or_insert_with(|| Instant::now() + LOCKFILE_SYNC_TIMEOUT);
+            if Instant::now() >= grace {
                 let tail = read_log_tail(&log_path, 20);
                 bail!(
-                    "Daemon bound {}:{} but never published an authenticated lockfile at {}.\nRecent log ({}):\n{tail}",
-                    opts.host,
-                    opts.port,
-                    lock_path.display(),
+                    "Python daemon (pid {spawned_pid}) exited before becoming ready.
+Recent log ({}):
+{tail}",
                     log_path.display()
                 );
             }
-            return Ok(inspect_daemon_health(opts).await);
         }
-
-        if !is_pid_alive(spawned_pid) {
-            let tail = read_log_tail(&log_path, 15);
+        if Instant::now() >= deadline {
+            let tail = read_log_tail(&log_path, 20);
             bail!(
-                "Python daemon (pid {spawned_pid}) exited prematurely.\nRecent log ({}):\n{tail}",
+                "Timed out waiting for daemon on {}:{} after {}s. Set CODEGUARDIAN_DAEMON_READY_TIMEOUT_S to raise the budget.
+Recent log ({}):
+{tail}",
+                opts.host,
+                opts.port,
+                daemon_ready_timeout().as_secs(),
                 log_path.display()
             );
         }
-
         sleep(Duration::from_millis(120)).await;
     }
-
-    let tail = read_log_tail(&log_path, 15);
-    bail!(
-        "Timed out waiting for daemon on {}:{}.\nRecent log ({}):\n{tail}",
-        opts.host,
-        opts.port,
-        log_path.display()
-    )
 }
 
 #[cfg(unix)]
@@ -590,12 +657,13 @@ pub async fn handle_daemon_command(action: &DaemonAction, opts: &GlobalOpts) -> 
                 let repo_root = fs::canonicalize(&opts.repo).unwrap_or_else(|_| opts.repo.clone());
                 let lock_path = opts.resolved_lockfile();
                 let db_path = opts.resolved_db_path();
-                let mut cmd = build_daemon_command(opts, &repo_root, &lock_path, &db_path, false);
+                let mut cmd =
+                    build_daemon_command(opts, &repo_root, &lock_path, &db_path, false, true);
                 let status = cmd.status()?;
                 return Ok(status.code().unwrap_or(1));
             }
 
-            let health = ensure_daemon_running(opts).await?;
+            let health = ensure_daemon_running(opts, true).await?;
             emit_daemon_health(&health, mode, "Daemon online");
             Ok(0)
         }
@@ -615,14 +683,18 @@ pub async fn handle_daemon_command(action: &DaemonAction, opts: &GlobalOpts) -> 
         }
         DaemonAction::Restart => {
             let _ = stop_daemon(opts).await?;
-            let health = ensure_daemon_running(opts).await?;
+            let health = ensure_daemon_running(opts, true).await?;
             emit_daemon_health(&health, mode, "Daemon restarted");
             Ok(0)
         }
         DaemonAction::Status => {
             let health = inspect_daemon_health(opts).await;
             emit_daemon_health(&health, mode, "Daemon status");
-            Ok(if health.reachable { 0 } else { 1 })
+            Ok(if health.running && health.reachable {
+                0
+            } else {
+                1
+            })
         }
         DaemonAction::Logs { lines } => {
             let path = daemon_log_path();

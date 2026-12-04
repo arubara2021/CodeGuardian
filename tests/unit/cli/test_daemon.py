@@ -151,3 +151,44 @@ async def test_projection_parity_after_completion(daemon, tmp_path):
             break
         await asyncio.sleep(0.05)
     assert status == "completed"
+
+
+@pytest.mark.asyncio
+async def test_second_daemon_refuses_live_lockfile(tmp_path, monkeypatch):
+    """Single-writer guard: a live owner's lockfile blocks a second daemon."""
+    monkeypatch.setenv("CODEGUARDIAN_HOME", str(tmp_path))
+    lockfile = tmp_path / "daemon.json"
+    # The owner must be a *different* live process. The guard deliberately
+    # lets a daemon rewrite its own lockfile, so os.getpid() would not trip
+    # it. The parent process is alive for the whole test and is never this
+    # process.
+    lockfile.write_text(
+        json.dumps(
+            {
+                "pid": os.getppid(),
+                "host": "127.0.0.1",
+                "port": 48910,
+                "ws_url": "ws://127.0.0.1:48910/rpc",
+                "token": "owner-token",
+                "started_at": "2026-12-04T00:00:00Z",
+                "version": "1.0.0",
+            }
+        ),
+        encoding="utf-8",
+    )
+    config = DaemonConfig(
+        host="127.0.0.1",
+        port=0,
+        lockfile_path=lockfile,
+        db_path=tmp_path / "second.db",
+    )
+    server = DaemonServer(config, run_executor=_fake_executor)
+    with pytest.raises(CodeGuardianError) as exc_info:
+        await server.start()
+    assert exc_info.value.code is ErrorCode.SYS_INVARIANT_VIOLATED
+    assert server._store is None
+
+
+def test_ephemeral_fallback_is_opt_in():
+    """Production default must not silently hop ports on a bind conflict."""
+    assert DaemonConfig().fallback_to_ephemeral is False

@@ -39,6 +39,8 @@ struct CliOptions {
     token: Option<String>,
     run_id: Option<String>,
     no_animations: bool,
+    host: Option<String>,
+    port: Option<u16>,
 }
 
 impl CliOptions {
@@ -47,6 +49,8 @@ impl CliOptions {
         let mut ws_url = None;
         let mut token = None;
         let mut run_id = None;
+        let mut host = None;
+        let mut port = None;
         let mut no_animations = std::env::var("CI")
             .map(|v| v.eq_ignore_ascii_case("true") || v == "1")
             .unwrap_or(false)
@@ -69,6 +73,17 @@ impl CliOptions {
                 "--run-id" => {
                     run_id = args.next();
                 }
+                "--host" => {
+                    host = args.next();
+                }
+                "--port" => {
+                    port = args.next().and_then(|v| v.parse::<u16>().ok());
+                }
+                // Recognized for CLI parity; the value is consumed so it is
+                // never misparsed. Form pre-fill lands with the TUI upgrade.
+                "--repo" => {
+                    let _ = args.next();
+                }
                 "--no-animations" => {
                     no_animations = true;
                 }
@@ -82,6 +97,8 @@ impl CliOptions {
             token,
             run_id,
             no_animations,
+            host,
+            port,
         }
     }
 }
@@ -98,8 +115,11 @@ impl TerminalGuard {
         execute!(stdout, EnterAlternateScreen, EnableMouseCapture)
             .context("failed to enter alternate screen")?;
         let backend = CrosstermBackend::new(stdout);
-        let mut terminal = Terminal::new(backend).context("failed to initialize Ratatui terminal")?;
-        terminal.clear().context("failed to clear terminal screen")?;
+        let mut terminal =
+            Terminal::new(backend).context("failed to initialize Ratatui terminal")?;
+        terminal
+            .clear()
+            .context("failed to clear terminal screen")?;
         Ok(Self { terminal })
     }
 }
@@ -134,9 +154,16 @@ async fn main() -> Result<()> {
     let theme = Theme::load_with_overrides();
     let mut fx_engine = AnimationEngine::new(!opts.no_animations);
 
+    // An explicit --host/--port (forwarded by `cg tui` only when the operator
+    // set them) overrides lockfile discovery; the bearer token still resolves
+    // from the lockfile via RpcConnectionConfig::resolve_endpoint.
+    let ws_url_override = match (&opts.host, opts.port) {
+        (Some(host), Some(port)) => Some(format!("ws://{host}:{port}/rpc")),
+        _ => opts.ws_url,
+    };
     let conn_cfg = RpcConnectionConfig {
         lockfile_path: opts.lockfile_path,
-        ws_url_override: opts.ws_url,
+        ws_url_override,
         token_override: opts.token,
         initial_run_id: opts.run_id.clone(),
     };

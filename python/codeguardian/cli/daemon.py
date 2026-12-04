@@ -249,7 +249,12 @@ class DaemonConfig:
 
     host: str = DEFAULT_DAEMON_HOST
     port: int = DEFAULT_DAEMON_PORT
-    fallback_to_ephemeral: bool = True
+    # Silent ephemeral fallback breaks the single-writer invariant: a second
+    # daemon hops to a random port and overwrites the first daemon's discovery
+    # record, splitting live streams from the process that owns the run.
+    # Ephemeral binding is opt-in (--allow-ephemeral-fallback) or explicit
+    # (--port 0); a bound port otherwise fails loudly.
+    fallback_to_ephemeral: bool = False
     lockfile_path: Path | None = None
     db_path: Path | None = None
     repo_root: Path | None = None
@@ -591,21 +596,53 @@ class DaemonServer:
         self._home.mkdir(parents=True, exist_ok=True)
         self._lockfile_path.parent.mkdir(parents=True, exist_ok=True)
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
+        # Single-writer guard: refuse to start while another live daemon owns
+        # the discovery lockfile. Two writers on one SQLite database and one
+        # lockfile split live streams from the process that owns the run.
+        existing = read_daemon_lockfile(self._lockfile_path)
+        if (
+            existing is not None
+            and existing.pid != os.getpid()
+            and is_process_alive(existing.pid)
+        ):
+            raise CodeGuardianError(
+                ErrorCode.SYS_INVARIANT_VIOLATED,
+                f"daemon lockfile {self._lockfile_path} is owned by live pid "
+                f"{existing.pid}; refusing to start a second writer",
+                details={
+                    "lockfile": str(self._lockfile_path),
+                    "owner_pid": existing.pid,
+                },
+            )
         if self._store is None:
             self._store = SQLiteStore(self._db_path)
             self._store.open()
             MigrationRunner(self._store).run()
         if self._query_service is None and self._store is not None:
             self._query_service = RunQueryService(self._store)
-        self._server = await self._bind_listener()
-        sockets = self._server.sockets or ()
-        if sockets:
-            self._bound_port = int(sockets[0].getsockname()[1])
-        self._started_at = _now_iso()
-        self._stopping.clear()
-        self._touch_activity()
-        info = self.lock_info()
-        self._write_lockfile(info)
+        try:
+            self._server = await self._bind_listener()
+            sockets = self._server.sockets or ()
+            if sockets:
+                self._bound_port = int(sockets[0].getsockname()[1])
+            self._started_at = _now_iso()
+            self._stopping.clear()
+            self._touch_activity()
+            info = self.lock_info()
+            self._write_lockfile(info)
+        except BaseException:
+            # A failed bind or refused lockfile write must not leak the
+            # listener or the SQLite writer handle.
+            if self._server is not None:
+                self._server.close()
+                with contextlib.suppress(Exception):
+                    await self._server.wait_closed()
+                self._server = None
+            if self._store is not None:
+                with contextlib.suppress(Exception):
+                    self._store.close()
+                self._store = None
+            raise
         if self.config.auto_spawned and self.config.idle_timeout_s > 0:
             self._idle_task = asyncio.create_task(self._idle_watchdog())
         return info
@@ -2411,7 +2448,25 @@ class DaemonServer:
             )
 
     def _write_lockfile(self, info: DaemonLockInfo) -> None:
-        """Atomically persist ``daemon.json`` with restrictive ``0600`` permissions."""
+        """Atomically persist ``daemon.json`` with restrictive ``0600`` permissions.
+
+        Refuses to overwrite a lockfile owned by another live process so a
+        second daemon can never hijack discovery from the running writer.
+        """
+        existing = read_daemon_lockfile(self._lockfile_path)
+        if (
+            existing is not None
+            and existing.pid != info.pid
+            and is_process_alive(existing.pid)
+        ):
+            raise CodeGuardianError(
+                ErrorCode.SYS_INVARIANT_VIOLATED,
+                f"refusing to overwrite daemon lockfile owned by live pid {existing.pid}",
+                details={
+                    "lockfile": str(self._lockfile_path),
+                    "owner_pid": existing.pid,
+                },
+            )
         tmp_path = self._lockfile_path.with_suffix(f".{os.getpid()}.tmp")
         payload = json.dumps(info.to_dict(), indent=2) + "\n"
         fd = os.open(str(tmp_path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -2777,11 +2832,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=PROJECTION_COALESCE_WINDOW_S,
         help=f"Projection coalescing window in seconds (default: {PROJECTION_COALESCE_WINDOW_S}).",
     )
-    parser.add_argument(
+    ephemeral_group = parser.add_mutually_exclusive_group()
+    ephemeral_group.add_argument(
         "--no-ephemeral-fallback",
         action="store_true",
         default=False,
-        help="Fail immediately if --port is already bound instead of falling back to port 0.",
+        help="Fail immediately if --port is already bound (default behavior).",
+    )
+    ephemeral_group.add_argument(
+        "--allow-ephemeral-fallback",
+        action="store_true",
+        default=False,
+        help="Opt in to binding port 0 when --port is already bound.",
     )
     parser.add_argument(
         "--log-level",
@@ -2804,7 +2866,9 @@ def config_from_args(args: argparse.Namespace) -> DaemonConfig:
     return DaemonConfig(
         host=str(args.host),
         port=int(args.port),
-        fallback_to_ephemeral=not bool(args.no_ephemeral_fallback),
+        fallback_to_ephemeral=(
+            bool(args.allow_ephemeral_fallback) and not bool(args.no_ephemeral_fallback)
+        ),
         lockfile_path=lockfile_path,
         db_path=db_path,
         repo_root=repo_root,

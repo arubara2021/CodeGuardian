@@ -111,7 +111,7 @@ impl RpcStreamEvent {
 
     /// Return the monotonic projection sequence number (`seq`), if present.
     #[allow(dead_code)]
-#[allow(dead_code)]
+    #[allow(dead_code)]
     pub fn seq(&self) -> Option<u64> {
         self.raw.get("seq").and_then(Value::as_u64).or_else(|| {
             self.raw
@@ -435,7 +435,7 @@ impl DaemonRpcClient {
         if opts.no_daemon {
             bail!("--no-daemon is active; cannot connect to background daemon");
         }
-        let health = ensure_daemon_running(opts).await?;
+        let health = ensure_daemon_running(opts, false).await?;
         let lock_path = opts.resolved_lockfile();
         let token = resolve_bearer_token(health.token.as_deref(), Some(&lock_path));
         Self::connect_with_token(&health.ws_url, token.as_deref()).await

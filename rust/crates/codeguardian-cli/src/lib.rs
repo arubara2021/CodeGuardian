@@ -145,7 +145,7 @@ fn render_branded_top_level_help() {
 async fn run_tui_handoff(args: &TuiArgs, opts: &GlobalOpts) -> Result<i32> {
     let repo_root = fs::canonicalize(&opts.repo).unwrap_or_else(|_| opts.repo.clone());
     if !args.no_auto_start && !opts.no_daemon {
-        let _ = ensure_daemon_running(opts).await;
+        let _ = ensure_daemon_running(opts, false).await;
     }
     let cargo_dir = if repo_root.join("rust/Cargo.toml").is_file() {
         repo_root.join("rust")
@@ -185,19 +185,37 @@ async fn run_tui_handoff(args: &TuiArgs, opts: &GlobalOpts) -> Result<i32> {
             .current_dir(&cargo_dir);
         cargo_cmd
     };
+    cmd.args(["--repo", &repo_root.display().to_string()]);
     cmd.args([
-        "--repo",
-        &repo_root.display().to_string(),
-        "--host",
-        &opts.host,
-        "--port",
-        &opts.port.to_string(),
+        "--lockfile",
+        &opts.resolved_lockfile().display().to_string(),
     ]);
+    // Forward an endpoint override only when the operator actually asked for
+    // one; otherwise the TUI follows authoritative lockfile discovery.
+    if explicit_daemon_endpoint() {
+        cmd.args(["--host", &opts.host, "--port", &opts.port.to_string()]);
+    }
     if let Some(ref run_id) = args.run_id {
         cmd.args(["--run-id", run_id]);
     }
     let status = cmd.status().context("failed to launch codeguardian-tui")?;
     Ok(status.code().unwrap_or(0))
+}
+
+/// True when the operator explicitly chose a daemon endpoint via `--host`,
+/// `--port`, `CODEGUARDIAN_HOST`, or `CODEGUARDIAN_PORT`.
+fn explicit_daemon_endpoint() -> bool {
+    if env::var("CODEGUARDIAN_HOST").is_ok_and(|v| !v.trim().is_empty())
+        || env::var("CODEGUARDIAN_PORT").is_ok_and(|v| !v.trim().is_empty())
+    {
+        return true;
+    }
+    env::args().skip(1).any(|arg| {
+        arg == "--host"
+            || arg == "--port"
+            || arg.starts_with("--host=")
+            || arg.starts_with("--port=")
+    })
 }
 
 async fn execute_rpc_check(args: &CheckArgs, opts: &GlobalOpts) -> Result<i32> {
@@ -206,7 +224,11 @@ async fn execute_rpc_check(args: &CheckArgs, opts: &GlobalOpts) -> Result<i32> {
         return Ok(local_rc);
     }
     let repo_root = fs::canonicalize(&opts.repo).unwrap_or_else(|_| opts.repo.clone());
-    let target = resolve_rpc_target(args.target.as_deref(), args.directive.as_deref(), &repo_root);
+    let target = resolve_rpc_target(
+        args.target.as_deref(),
+        args.directive.as_deref(),
+        &repo_root,
+    );
     let directive = resolve_rpc_directive(args.directive.as_deref(), &target, true);
     let run_args = RunArgs {
         directive: vec![directive],
@@ -248,7 +270,11 @@ async fn execute_rpc_run(args: &RunArgs, opts: &GlobalOpts) -> Result<i32> {
     let posture = {
         let m = args.mode.trim().to_ascii_lowercase();
         if m == "legacy" {
-            if apply { "swarm".to_string() } else { "audit".to_string() }
+            if apply {
+                "swarm".to_string()
+            } else {
+                "audit".to_string()
+            }
         } else {
             m
         }
@@ -379,9 +405,14 @@ async fn execute_rpc_resume(args: &ResumeArgs, opts: &GlobalOpts) -> Result<i32>
         .get("projection")
         .cloned()
         .unwrap_or(Value::Null);
-    let pending = projection.get("pending_interrupt").filter(|value| !value.is_null());
+    let pending = projection
+        .get("pending_interrupt")
+        .filter(|value| !value.is_null());
     if pending.is_none() {
-        let status = projection.get("status").and_then(Value::as_str).unwrap_or("");
+        let status = projection
+            .get("status")
+            .and_then(Value::as_str)
+            .unwrap_or("");
         if matches!(status, "completed" | "failed" | "cancelled" | "stopped") {
             anyhow::bail!(
                 "run {run_id} is {status}; only paused or interrupted runs can resume \
@@ -403,7 +434,13 @@ async fn execute_rpc_resume(args: &ResumeArgs, opts: &GlobalOpts) -> Result<i32>
             .as_ref()
             .map(|note| json!({ "answer": note, "note": note }));
         let res = client
-            .resolve_interrupt(&run_id, interrupt_id, decision, decision_payload, Some("operator"))
+            .resolve_interrupt(
+                &run_id,
+                interrupt_id,
+                decision,
+                decision_payload,
+                Some("operator"),
+            )
             .await;
         client.close().await;
         res?
@@ -466,23 +503,28 @@ async fn execute_rpc_skill(action: &Option<SkillAction>, opts: &GlobalOpts) -> R
     });
     let mut client = DaemonRpcClient::connect_or_spawn(opts).await?;
     let res = match resolved {
-        SkillAction::List { status, min_confidence } => {
+        SkillAction::List {
+            status,
+            min_confidence,
+        } => {
             let raw_res = if status.eq_ignore_ascii_case("rejected") {
                 client.list_rejected_skills(100).await
             } else {
-                let state_filter =
-                    if status.eq_ignore_ascii_case("all") || status.trim().is_empty() {
-                        None
-                    } else {
-                        Some(status.as_str())
-                    };
+                let state_filter = if status.eq_ignore_ascii_case("all") || status.trim().is_empty()
+                {
+                    None
+                } else {
+                    Some(status.as_str())
+                };
                 client.list_skills(state_filter, 100).await
             };
             raw_res.map(|mut val| {
                 if min_confidence > 0.0 {
                     if let Some(arr) = val.get_mut("skills").and_then(Value::as_array_mut) {
                         arr.retain(|item| {
-                            item.get("confidence").and_then(Value::as_f64).unwrap_or(1.0)
+                            item.get("confidence")
+                                .and_then(Value::as_f64)
+                                .unwrap_or(1.0)
                                 >= min_confidence
                         });
                     }
@@ -512,7 +554,9 @@ async fn execute_rpc_config(
 ) -> Result<i32> {
     let repo_root = fs::canonicalize(&opts.repo).unwrap_or_else(|_| opts.repo.clone());
     let mode = opts.output_mode();
-    let resolved = action.clone().unwrap_or(ConfigAction::Show { reveal_secrets: false });
+    let resolved = action.clone().unwrap_or(ConfigAction::Show {
+        reveal_secrets: false,
+    });
     let params = match resolved {
         ConfigAction::Init { force } => json!({
             "action": "init",
@@ -801,11 +845,16 @@ fn resolve_interrupt_decision(interrupt: &Value, args: &ResumeArgs) -> Result<&'
         })
         .unwrap_or_default();
     let pick = |candidates: &[&'static str]| {
-        candidates.iter().copied().find(|candidate| options.contains(candidate))
+        candidates
+            .iter()
+            .copied()
+            .find(|candidate| options.contains(candidate))
     };
     if args.approve {
         return pick(&["approve", "apply"]).ok_or_else(|| {
-            anyhow::anyhow!("interrupt has no approve-style option; supply --note for a clarification")
+            anyhow::anyhow!(
+                "interrupt has no approve-style option; supply --note for a clarification"
+            )
         });
     }
     if args.reject {
@@ -814,7 +863,9 @@ fn resolve_interrupt_decision(interrupt: &Value, args: &ResumeArgs) -> Result<&'
     }
     if args.note.is_some() {
         return pick(&["clarify"]).ok_or_else(|| {
-            anyhow::anyhow!("interrupt does not accept a clarification note; use --approve or --reject")
+            anyhow::anyhow!(
+                "interrupt does not accept a clarification note; use --approve or --reject"
+            )
         });
     }
     Err(anyhow::anyhow!(
@@ -873,7 +924,10 @@ fn exit_code_for_error(err: &anyhow::Error) -> i32 {
 
 fn exit_code_for_payload(payload: &Value) -> i32 {
     let projection = payload.get("projection").unwrap_or(payload);
-    let status = projection.get("status").and_then(Value::as_str).unwrap_or("");
+    let status = projection
+        .get("status")
+        .and_then(Value::as_str)
+        .unwrap_or("");
     if matches!(status, "paused" | "cancelled" | "stopped" | "interrupted") {
         return 7;
     }

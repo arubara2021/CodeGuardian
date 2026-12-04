@@ -54,7 +54,7 @@ from codeguardian.cli.wiring import (
     build_engine,
 )
 from codeguardian.core.agents._store_context import active_store
-from codeguardian.core.config import get_api_key, load_config, set_api_key, validate
+from codeguardian.core.config import load_config, set_api_key, validate
 from codeguardian.core.errors import (
     CodeGuardianError,
     ErrorCode,
@@ -1850,16 +1850,20 @@ class DaemonServer:
                     "detail": str(self._db_path),
                 },
             ]
-            for name in ("groq", "anthropic", "openai", "deepseek"):
-                env_key = os.environ.get(f"{name.upper()}_API_KEY", "").strip()
-                has_key = bool(env_key) or bool(get_api_key(name))
+            accounts = await self.dispatch_account(action="health")
+            for row in accounts.get("accounts", []):
+                state = str(row.get("status") or "unknown")
+                if state == "valid":
+                    verdict = "pass"
+                elif state in ("absent", "unchecked"):
+                    verdict = "warn"
+                else:
+                    verdict = "fail"
                 checks.append(
                     {
-                        "component": f"provider:{name}",
-                        "status": "pass" if has_key else "warn",
-                        "detail": (
-                            "key configured" if has_key else "no API key configured"
-                        ),
+                        "component": f"provider:{row.get('provider')}",
+                        "status": verdict,
+                        "detail": str(row.get("detail") or state),
                     }
                 )
             sandbox_detail = "unavailable"
@@ -1892,6 +1896,41 @@ class DaemonServer:
         raise CodeGuardianError(
             ErrorCode.CONFIG_INVALID, f"Unsupported config action: {action!r}"
         )
+
+    async def dispatch_account(
+        self,
+        *,
+        action: str = "health",
+        provider: str | None = None,
+        probe: bool = True,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        """Handle ``account.dispatch`` with zero-token credential probing.
+
+        Validity is established through the real provider adapter, so the
+        report describes the credential a run will actually use. Balance is
+        read only where the provider publishes an endpoint; elsewhere the
+        row carries an explicit reason rather than a fabricated zero.
+        """
+        self._touch_activity()
+        del kwargs
+        if action != "health":
+            raise CodeGuardianError(
+                ErrorCode.CONFIG_INVALID,
+                f"Unsupported account action: {action!r}",
+            )
+        from codeguardian.core.providers.account import probe_all_accounts
+
+        gate = os.environ.get("CODEGUARDIAN_ACCOUNT_PROBE", "").strip().lower()
+        effective_probe = bool(probe) and gate not in ("0", "false", "off", "no")
+        names = (provider,) if provider else None
+        rows = await probe_all_accounts(probe=effective_probe, providers=names)
+        accounts = [row.to_dict() for row in rows]
+        return {
+            "ok": all(row["status"] != "invalid" for row in accounts),
+            "probed": effective_probe,
+            "accounts": accounts,
+        }
 
     async def execute_idempotent(
         self,

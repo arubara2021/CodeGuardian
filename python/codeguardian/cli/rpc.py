@@ -1,4 +1,4 @@
-"""Typed JSON-RPC 2.0 wire protocol and extensible 20-method control router.
+"""Typed JSON-RPC 2.0 wire protocol and extensible 23-method control router.
 
 Defines strict request, response, notification, and error envelopes for local
 WebSocket clients (Rust TUI, VS Code extension, and CLI commands), enforces
@@ -405,6 +405,8 @@ class DaemonRuntimeProtocol(Protocol):
 
     async def dispatch_config(self, **kwargs: Any) -> dict[str, Any]: ...
 
+    async def dispatch_account(self, **kwargs: Any) -> dict[str, Any]: ...
+
     async def execute_idempotent(
         self,
         *,
@@ -733,7 +735,7 @@ class RpcRouter:
         return fresh
 
     def _register_builtin_methods(self) -> None:
-        """Bind all 21 core daemon control-plane and query RPC methods."""
+        """Bind all 23 core daemon control-plane and query RPC methods."""
         self.register(
             "daemon.ping",
             self._handle_daemon_ping,
@@ -852,6 +854,11 @@ class RpcRouter:
             "config.dispatch",
             self._handle_config_dispatch,
             description="Initialize, inspect, update, and diagnose CodeGuardian configuration.",
+        )
+        self.register(
+            "account.dispatch",
+            self._handle_account_dispatch,
+            description="Probe provider credential validity and account balance.",
         )
 
     async def _handle_daemon_ping(
@@ -1126,3 +1133,10 @@ class RpcRouter:
         ctx: RpcCallContext,
     ) -> dict[str, Any]:
         return await ctx.runtime.dispatch_config(**params)
+
+    async def _handle_account_dispatch(
+        self,
+        params: dict[str, Any],
+        ctx: RpcCallContext,
+    ) -> dict[str, Any]:
+        return await ctx.runtime.dispatch_account(**params)

@@ -228,6 +228,9 @@ pub enum Commands {
 
     /// Inspect, promote, retire, and graph procedural skills.
     Skill(SkillArgs),
+    /// Show provider credential validity, balance, and quota information.
+    #[command(visible_alias = "credits")]
+    Account(AccountArgs),
 }
 
 #[derive(Debug, Clone, Args, Default)]
@@ -407,6 +410,9 @@ pub struct RunArgs {
     /// Stop after repository reconnaissance without invoking agents.
     #[arg(long, default_value_t = false)]
     pub recon_only: bool,
+    /// Skip the pre-flight cost estimate printed before a run.
+    #[arg(long, default_value_t = false)]
+    pub no_estimate: bool,
 }
 
 impl RunArgs {
@@ -501,7 +507,21 @@ pub enum ConfigAction {
         key: Option<String>,
     },
     /// Diagnose environment, API credentials, and daemon connectivity.
-    Doctor,
+    Doctor {
+        /// Skip live network credential probes; report presence only.
+        #[arg(long, default_value_t = false)]
+        offline: bool,
+    },
+}
+
+#[derive(Debug, Clone, Args, Default)]
+pub struct AccountArgs {
+    /// Probe only this provider (groq, anthropic, openai, deepseek).
+    #[arg(long)]
+    pub provider: Option<String>,
+    /// Skip live network probes; report credential presence only.
+    #[arg(long, default_value_t = false)]
+    pub offline: bool,
 }
 
 #[derive(Debug, Clone, Args)]

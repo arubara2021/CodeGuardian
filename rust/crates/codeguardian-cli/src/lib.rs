@@ -27,8 +27,8 @@ use tokio::sync::mpsc;
 use tokio::time::MissedTickBehavior;
 
 use crate::cli::{
-    CheckArgs, Cli, Commands, ConfigAction, GlobalOpts, OutputMode, PauseArgs, ResumeArgs, RunArgs,
-    SkillAction, StateArgs, TuiArgs,
+    AccountArgs, CheckArgs, Cli, Commands, ConfigAction, GlobalOpts, OutputMode, PauseArgs,
+    ResumeArgs, RunArgs, SkillAction, StateArgs, TuiArgs,
 };
 use crate::daemon::{ensure_daemon_running, handle_daemon_command};
 use crate::inline::{Capabilities, InlineRenderer};
@@ -103,6 +103,7 @@ async fn run_entrypoint(cli: Cli) -> Result<i32> {
         Commands::State(args) => execute_rpc_state(&args, &opts).await,
         Commands::Skill(args) => execute_rpc_skill(&args.action, &opts).await,
         Commands::Config(args) => execute_rpc_config(args.global, &args.action, &opts).await,
+        Commands::Account(args) => execute_rpc_account(&args, &opts).await,
         _ => unreachable!("all command variants handled above"),
     }
 }
@@ -241,6 +242,7 @@ async fn execute_rpc_check(args: &CheckArgs, opts: &GlobalOpts) -> Result<i32> {
         apply: false,
         detach: false,
         recon_only: false,
+        no_estimate: false,
     };
     execute_rpc_run(&run_args, opts).await
 }
@@ -547,6 +549,113 @@ async fn execute_rpc_skill(action: &Option<SkillAction>, opts: &GlobalOpts) -> R
     Ok(0)
 }
 
+async fn execute_rpc_account(args: &AccountArgs, opts: &GlobalOpts) -> Result<i32> {
+    let mode = opts.output_mode();
+    let mut client = DaemonRpcClient::connect_or_spawn(opts).await?;
+    let mut params = json!({
+        "action": "health",
+        "probe": !args.offline,
+    });
+    if let Some(ref provider) = args.provider {
+        params["provider"] = json!(provider);
+    }
+    let res = client.call("account.dispatch", params).await;
+    client.close().await;
+    let payload = res?;
+    match mode {
+        OutputMode::Json | OutputMode::Sarif => {
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        OutputMode::Quiet => {
+            let ok = payload.get("ok").and_then(Value::as_bool).unwrap_or(false);
+            println!("{}", if ok { "ok" } else { "issues" });
+        }
+        OutputMode::Human => {
+            let probed = payload
+                .get("probed")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            let accounts = payload
+                .get("accounts")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            if accounts.is_empty() {
+                println!("No provider accounts configured.");
+                return Ok(0);
+            }
+            println!(
+                "Provider {} ({}):",
+                if probed {
+                    "credentials"
+                } else {
+                    "keys (offline)"
+                },
+                if probed {
+                    "live probe"
+                } else {
+                    "presence only"
+                }
+            );
+            for acct in &accounts {
+                let provider = acct.get("provider").and_then(Value::as_str).unwrap_or("?");
+                let status = acct
+                    .get("status")
+                    .and_then(Value::as_str)
+                    .unwrap_or("unknown");
+                let detail = acct.get("detail").and_then(Value::as_str).unwrap_or("");
+                let latency = acct
+                    .get("latency_ms")
+                    .and_then(Value::as_u64)
+                    .map(|ms| format!("{ms}ms"))
+                    .unwrap_or_else(|| "-".to_string());
+                let balance_obj = acct.get("balance");
+                let balance_str = balance_obj
+                    .and_then(|b| b.get("available"))
+                    .and_then(Value::as_bool)
+                    .and_then(|avail| {
+                        if avail {
+                            let total = balance_obj
+                                .and_then(|b| b.get("total"))
+                                .and_then(Value::as_f64);
+                            let currency = balance_obj
+                                .and_then(|b| b.get("currency"))
+                                .and_then(Value::as_str)
+                                .unwrap_or("USD");
+                            total.map(|t| format!("${t:.2} {currency}"))
+                        } else {
+                            let reason = balance_obj
+                                .and_then(|b| b.get("reason"))
+                                .and_then(Value::as_str);
+                            Some(
+                                reason
+                                    .map(|r| format!("unavailable ({r})"))
+                                    .unwrap_or_else(|| "unavailable".to_string()),
+                            )
+                        }
+                    })
+                    .unwrap_or_default();
+                let icon = match status {
+                    "valid" => "+",
+                    "invalid" => "x",
+                    "absent" => "-",
+                    _ => "?",
+                };
+                let mut parts = vec![format!("  {icon} {provider:<12} {status}")];
+                if !balance_str.is_empty() {
+                    parts.push(balance_str);
+                }
+                parts.push(latency);
+                if !detail.is_empty() {
+                    parts.push(detail.to_string());
+                }
+                println!("{}", parts.join("  "));
+            }
+        }
+    }
+    Ok(0)
+}
+
 async fn execute_rpc_config(
     global_scope: bool,
     action: &Option<ConfigAction>,
@@ -606,10 +715,11 @@ async fn execute_rpc_config(
                 "api_key": api_key,
             })
         }
-        ConfigAction::Doctor => json!({
+        ConfigAction::Doctor { offline } => json!({
             "action": "doctor",
             "repo": repo_root.display().to_string(),
             "global": global_scope,
+            "offline": offline,
         }),
     };
     let mut client = DaemonRpcClient::connect_or_spawn(opts).await?;

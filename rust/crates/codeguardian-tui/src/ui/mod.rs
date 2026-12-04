@@ -15,8 +15,7 @@ use crate::ui::layout::{centered_modal_rect, compute_workspace_layout};
 use crate::ui::theme::Theme;
 use crate::ui::widgets::{
     ActivityStreamWidget, BlastRadiusWidget, BudgetAuditCard, DiffViewerWidget, FooterBarWidget,
-    HeaderBarWidget, InterruptModalWidget, NewRunModalWidget, RunSwitcherWidget,
-    SwarmTreeWidget,
+    HeaderBarWidget, InterruptModalWidget, NewRunModalWidget, RunSwitcherWidget, SwarmTreeWidget,
 };
 
 /// Render one complete frame of `codeguardian-tui` and apply active `tachyonfx` shaders.
@@ -39,7 +38,9 @@ pub fn render(
     BudgetAuditCard::render(frame, layout.budget_audit, app, theme);
 
     match app.active_tab {
-        InspectorTab::Stream => ActivityStreamWidget::render(frame, layout.right_inspector, app, theme),
+        InspectorTab::Stream => {
+            ActivityStreamWidget::render(frame, layout.right_inspector, app, theme)
+        }
         InspectorTab::Diff => DiffViewerWidget::render(frame, layout.right_inspector, app, theme),
         InspectorTab::BlastRadius => {
             BlastRadiusWidget::render(frame, layout.right_inspector, app, theme)
@@ -130,21 +131,23 @@ mod tests {
                     ..Default::default()
                 },
             ],
-        cost: CostProjection {
-            status: "active".to_string(),
-            total_cost_usd: Some(0.1234),
-            budget_ceiling_usd: Some(2.0),
-            total_input_tokens: 4200,
-            total_output_tokens: 950,
-            ..Default::default()
-        },
-        progress: ProgressProjection {
-            completed_units: 1,
-            total_units: 2,
-            percent: Some(50.0),
-            ..Default::default()
-        },
-            diff: Some("--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -1,2 +1,2 @@\n-old\n+new\n".to_string()),
+            cost: CostProjection {
+                status: "active".to_string(),
+                total_cost_usd: Some(0.1234),
+                budget_ceiling_usd: Some(2.0),
+                total_input_tokens: 4200,
+                total_output_tokens: 950,
+                ..Default::default()
+            },
+            progress: ProgressProjection {
+                completed_units: 1,
+                total_units: 2,
+                percent: Some(50.0),
+                ..Default::default()
+            },
+            diff: Some(
+                "--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -1,2 +1,2 @@\n-old\n+new\n".to_string(),
+            ),
             blast_radius: Some(json!({
                 "band": "review",
                 "risk_score": 0.42,

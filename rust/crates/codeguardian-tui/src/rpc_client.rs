@@ -77,7 +77,9 @@ impl RpcConnectionConfig {
             }
         }
         if let Ok(home) = std::env::var("HOME") {
-            return PathBuf::from(home).join(".codeguardian").join("daemon.json");
+            return PathBuf::from(home)
+                .join(".codeguardian")
+                .join("daemon.json");
         }
         if let Ok(user_profile) = std::env::var("USERPROFILE") {
             return PathBuf::from(user_profile)
@@ -1252,7 +1254,10 @@ mod tests {
         assert_eq!(proj.progress.percent, Some(18.18));
         let intr = proj.pending_interrupt.expect("interrupt present");
         assert_eq!(intr.prompt, "Which module should be refactored?");
-        assert_eq!(intr.options, vec!["clarify".to_string(), "abort".to_string()]);
+        assert_eq!(
+            intr.options,
+            vec!["clarify".to_string(), "abort".to_string()]
+        );
         assert_eq!(intr.context["question"], "Which module?");
     }
 

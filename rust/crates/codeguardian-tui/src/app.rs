@@ -13,8 +13,8 @@ use tui_scrollview::ScrollViewState;
 use tui_textarea::TextArea;
 
 use crate::rpc_client::{
-    ActivityEvent, AuditVerifyResult, RpcClientHandle, RpcCommand, RpcEvent,
-    RunProjection, SlotProjection,
+    ActivityEvent, AuditVerifyResult, RpcClientHandle, RpcCommand, RpcEvent, RunProjection,
+    SlotProjection,
 };
 
 /// Active inspector tab displayed in the right-hand 68% viewport.
@@ -408,10 +408,7 @@ impl App {
                 if self.active_run_id.as_deref() == Some(run_id.as_str()) {
                     self.apply_projection(projection);
                 }
-                if let Some(existing) = self
-                    .available_runs
-                    .iter_mut()
-                    .find(|r| r.run_id == run_id)
+                if let Some(existing) = self.available_runs.iter_mut().find(|r| r.run_id == run_id)
                 {
                     if let Some(latest) = &self.projection {
                         if latest.run_id == run_id {
@@ -589,8 +586,8 @@ impl App {
         let mut completed = Vec::new();
 
         for slot in &proj.slots {
-            let is_interrupted = slot.status == "interrupted"
-                || interrupt_slot == Some(slot.name.as_str());
+            let is_interrupted =
+                slot.status == "interrupted" || interrupt_slot == Some(slot.name.as_str());
             if is_interrupted {
                 needs_input.push(slot);
             } else if matches!(slot.status.as_str(), "running" | "pending") {
@@ -690,7 +687,8 @@ impl App {
             .and_then(|p| p.pending_interrupt.as_ref())
             .is_some();
         if !has_interrupt {
-            self.status_banner = Some(("No pending interrupt on the active run".to_string(), false));
+            self.status_banner =
+                Some(("No pending interrupt on the active run".to_string(), false));
             return;
         }
         self.interrupt_form = InterruptForm::default();
@@ -897,7 +895,11 @@ impl App {
 
         let decision = explicit_decision
             .map(ToString::to_string)
-            .or_else(|| options.get(self.interrupt_form.selected_option_idx).cloned())
+            .or_else(|| {
+                options
+                    .get(self.interrupt_form.selected_option_idx)
+                    .cloned()
+            })
             .unwrap_or_else(|| "approve".to_string());
 
         let notes = NewRunForm::extract_text(&self.interrupt_form.notes);

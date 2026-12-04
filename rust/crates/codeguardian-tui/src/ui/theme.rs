@@ -210,7 +210,11 @@ fn resolve_config_toml_path() -> Option<PathBuf> {
         }
     }
     if let Ok(home) = std::env::var("HOME") {
-        return Some(PathBuf::from(home).join(".codeguardian").join("config.toml"));
+        return Some(
+            PathBuf::from(home)
+                .join(".codeguardian")
+                .join("config.toml"),
+        );
     }
     if let Ok(profile) = std::env::var("USERPROFILE") {
         return Some(

@@ -77,27 +77,19 @@ pub fn boot_coalesce(_theme: &Theme) -> Effect {
 /// 2. Swarm fan-out sweep: left-to-right pastel accent sweep across the left swarm rail.
 pub fn swarm_fanout_sweep(theme: &Theme, area: Rect) -> Effect {
     let timer = EffectTimer::from_ms(280, Interpolation::QuadOut);
-    let sweep = fx::sweep_in(
-        Motion::LeftToRight,
-        12,
-        0,
-        theme.accent_secondary,
-        timer,
-    );
-    apply_sub_area(sweep, area, |root| compute_workspace_layout(root).swarm_roster)
+    let sweep = fx::sweep_in(Motion::LeftToRight, 12, 0, theme.accent_secondary, timer);
+    apply_sub_area(sweep, area, |root| {
+        compute_workspace_layout(root).swarm_roster
+    })
 }
 
 /// 3. Tab transition: crisp horizontal sweep across the right-hand inspector viewport.
 pub fn tab_transition(theme: &Theme, area: Rect) -> Effect {
     let timer = EffectTimer::from_ms(210, Interpolation::CubicOut);
-    let effect = fx::sweep_in(
-        Motion::LeftToRight,
-        10,
-        0,
-        theme.bg_canvas,
-        timer,
-    );
-    apply_sub_area(effect, area, |root| compute_workspace_layout(root).right_inspector)
+    let effect = fx::sweep_in(Motion::LeftToRight, 10, 0, theme.bg_canvas, timer);
+    apply_sub_area(effect, area, |root| {
+        compute_workspace_layout(root).right_inspector
+    })
 }
 
 /// 4. Modal focus dim: subtle contrast focus pulse around the centered modal overlay.
@@ -115,21 +107,19 @@ pub fn modal_focus_dim(theme: &Theme, opening: bool, area: Rect) -> Effect {
 /// 5. Slot rollback sweep: right-to-left alert sweep across the swarm roster on cancellation.
 pub fn slot_rollback_sweep(theme: &Theme, area: Rect) -> Effect {
     let timer = EffectTimer::from_ms(300, Interpolation::QuadInOut);
-    let effect = fx::sweep_in(
-        Motion::RightToLeft,
-        10,
-        0,
-        theme.status_fail,
-        timer,
-    );
-    apply_sub_area(effect, area, |root| compute_workspace_layout(root).swarm_roster)
+    let effect = fx::sweep_in(Motion::RightToLeft, 10, 0, theme.status_fail, timer);
+    apply_sub_area(effect, area, |root| {
+        compute_workspace_layout(root).swarm_roster
+    })
 }
 
 /// 6. Retry spark: energetic pastel-primary flash when a slot starts a retry attempt.
 pub fn retry_spark(theme: &Theme, area: Rect) -> Effect {
     let timer = EffectTimer::from_ms(260, Interpolation::BounceOut);
     let effect = fx::fade_from(theme.accent_primary, theme.bg_hover, timer);
-    apply_sub_area(effect, area, |root| compute_workspace_layout(root).swarm_roster)
+    apply_sub_area(effect, area, |root| {
+        compute_workspace_layout(root).swarm_roster
+    })
 }
 
 /// 7. Audit chain seal: left-to-right verification sweep across the bottom-left integrity card.
@@ -141,7 +131,9 @@ pub fn audit_chain_seal(theme: &Theme, valid: bool, area: Rect) -> Effect {
     };
     let timer = EffectTimer::from_ms(320, Interpolation::CubicOut);
     let effect = fx::sweep_in(Motion::LeftToRight, 8, 0, seal_color, timer);
-    apply_sub_area(effect, area, |root| compute_workspace_layout(root).budget_audit)
+    apply_sub_area(effect, area, |root| {
+        compute_workspace_layout(root).budget_audit
+    })
 }
 
 fn apply_sub_area<F>(effect: Effect, root: Rect, selector: F) -> Effect

@@ -11,9 +11,7 @@ use std::sync::OnceLock;
 use ratatui::layout::{Constraint, Direction, Layout, Rect, Size};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::{
-    Block, Borders, Clear, Gauge, List, ListItem, ListState, Paragraph, Wrap,
-};
+use ratatui::widgets::{Block, Borders, Clear, Gauge, List, ListItem, ListState, Paragraph, Wrap};
 use ratatui::Frame;
 use serde_json::Value;
 use syntect::easy::HighlightLines;
@@ -22,9 +20,7 @@ use syntect::parsing::SyntaxSet;
 use throbber_widgets_tui::{Throbber, WhichUse, BRAILLE_SIX};
 use tui_scrollview::ScrollView;
 
-use crate::app::{
-    App, ConnectionState, InspectorTab, NewRunField, SwarmSection,
-};
+use crate::app::{App, ConnectionState, InspectorTab, NewRunField, SwarmSection};
 use crate::ui::theme::Theme;
 
 struct SyntectCache {
@@ -63,17 +59,16 @@ impl HeaderBarWidget {
             .constraints([Constraint::Percentage(55), Constraint::Percentage(45)])
             .split(inner);
 
-        let run_label = app
-            .active_run_id
-            .as_deref()
-            .unwrap_or("no-active-run");
+        let run_label = app.active_run_id.as_deref().unwrap_or("no-active-run");
         let status_label = app
             .projection
             .as_ref()
             .map(|p| p.status.as_str())
             .unwrap_or("idle");
         let conn_dot = match &app.connection {
-            ConnectionState::Connected { .. } => Span::styled("●", Style::default().fg(theme.status_pass)),
+            ConnectionState::Connected { .. } => {
+                Span::styled("●", Style::default().fg(theme.status_pass))
+            }
             ConnectionState::Connecting | ConnectionState::Reconnecting { .. } => {
                 Span::styled("◐", Style::default().fg(theme.status_warn))
             }
@@ -117,8 +112,8 @@ impl HeaderBarWidget {
                 tab_spans.push(Span::styled(label, theme.text_secondary_style()));
             }
         }
-        let right_para = Paragraph::new(Line::from(tab_spans))
-            .alignment(ratatui::layout::Alignment::Right);
+        let right_para =
+            Paragraph::new(Line::from(tab_spans)).alignment(ratatui::layout::Alignment::Right);
         frame.render_widget(right_para, chunks[1]);
     }
 }
@@ -181,9 +176,10 @@ impl SwarmTreeWidget {
                         .add_modifier(Modifier::BOLD),
                     SwarmSection::Completed => theme.text_muted_style(),
                 };
-                list_items.push(ListItem::new(Line::from(vec![
-                    Span::styled(format!(" ▾ {}", item.section.label()), section_style),
-                ])));
+                list_items.push(ListItem::new(Line::from(vec![Span::styled(
+                    format!(" ▾ {}", item.section.label()),
+                    section_style,
+                )])));
             }
 
             if idx == app.selected_slot_index {
@@ -263,7 +259,10 @@ pub struct BudgetAuditCard;
 impl BudgetAuditCard {
     pub fn render(frame: &mut Frame<'_>, area: Rect, app: &App, theme: &Theme) {
         let block = Block::default()
-            .title(Span::styled(" BUDGET & INTEGRITY ", theme.accent_secondary_style()))
+            .title(Span::styled(
+                " BUDGET & INTEGRITY ",
+                theme.accent_secondary_style(),
+            ))
             .borders(Borders::ALL)
             .border_type(theme.border_type())
             .border_style(theme.border_subtle_style())
@@ -324,11 +323,7 @@ impl BudgetAuditCard {
             None => "estimating".to_string(),
         };
         let gauge = Gauge::default()
-            .gauge_style(
-                Style::default()
-                    .fg(theme.accent_primary)
-                    .bg(theme.bg_hover),
-            )
+            .gauge_style(Style::default().fg(theme.accent_primary).bg(theme.bg_hover))
             .percent(gauge_fraction.round() as u16)
             .label(gauge_label);
         frame.render_widget(gauge, rows[2]);
@@ -342,7 +337,10 @@ impl BudgetAuditCard {
                 format!(" AUDIT BROKEN AT #{:?}", res.broken_at),
                 Style::default().fg(theme.status_fail),
             ),
-            None => Span::styled(" Audit: press [a] to verify chain", theme.text_muted_style()),
+            None => Span::styled(
+                " Audit: press [a] to verify chain",
+                theme.text_muted_style(),
+            ),
         };
         frame.render_widget(Paragraph::new(Line::from(audit_span)), rows[3]);
     }
@@ -386,7 +384,9 @@ impl ActivityStreamWidget {
                 lines.push(Line::from(vec![
                     Span::styled(
                         format!(" Error [{}]: ", err_code),
-                        Style::default().fg(theme.status_fail).add_modifier(Modifier::BOLD),
+                        Style::default()
+                            .fg(theme.status_fail)
+                            .add_modifier(Modifier::BOLD),
                     ),
                     Span::styled(
                         slot.suggested_action
@@ -408,7 +408,9 @@ impl ActivityStreamWidget {
             for ev in events {
                 let kind_badge = match ev.kind.as_str() {
                     "tool_call" => Span::styled("[TOOL] ", theme.accent_secondary_style()),
-                    "thought" | "reasoning" => Span::styled("[PLAN] ", theme.accent_primary_style()),
+                    "thought" | "reasoning" => {
+                        Span::styled("[PLAN] ", theme.accent_primary_style())
+                    }
                     "error" => Span::styled("[ERR ] ", Style::default().fg(theme.status_fail)),
                     "verify" => Span::styled("[TEST] ", Style::default().fg(theme.status_pass)),
                     _ => Span::styled("[INFO] ", theme.text_muted_style()),
@@ -556,7 +558,10 @@ pub struct BlastRadiusWidget;
 impl BlastRadiusWidget {
     pub fn render(frame: &mut Frame<'_>, area: Rect, app: &mut App, theme: &Theme) {
         let block = Block::default()
-            .title(Span::styled(" BLAST RADIUS & CONTRACTS ", theme.accent_primary_style()))
+            .title(Span::styled(
+                " BLAST RADIUS & CONTRACTS ",
+                theme.accent_primary_style(),
+            ))
             .borders(Borders::ALL)
             .border_type(theme.border_type())
             .border_style(theme.border_subtle_style())
@@ -600,7 +605,10 @@ impl BlastRadiusWidget {
                     format!(" {} ", band.to_ascii_uppercase()),
                     theme.badge_style(band),
                 ),
-                Span::styled(format!("  (score: {:.2})", score), theme.text_primary_style()),
+                Span::styled(
+                    format!("  (score: {:.2})", score),
+                    theme.text_primary_style(),
+                ),
             ]),
             Line::from(""),
         ];
@@ -616,7 +624,10 @@ impl BlastRadiusWidget {
             )));
             if let Some(arr) = data.get(key).and_then(Value::as_array) {
                 if arr.is_empty() {
-                    lines.push(Line::from(Span::styled("   (none)", theme.text_muted_style())));
+                    lines.push(Line::from(Span::styled(
+                        "   (none)",
+                        theme.text_muted_style(),
+                    )));
                 } else {
                     for entry in arr {
                         let text = entry
@@ -630,7 +641,10 @@ impl BlastRadiusWidget {
                     }
                 }
             } else {
-                lines.push(Line::from(Span::styled("   (none)", theme.text_muted_style())));
+                lines.push(Line::from(Span::styled(
+                    "   (none)",
+                    theme.text_muted_style(),
+                )));
             }
             lines.push(Line::from(""));
         }
@@ -661,7 +675,10 @@ impl FooterBarWidget {
             } else {
                 Style::default().fg(theme.status_pass).bg(theme.bg_canvas)
             };
-            frame.render_widget(Paragraph::new(Line::from(Span::styled(format!(" {}", banner), style))), area);
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(format!(" {}", banner), style))),
+                area,
+            );
             return;
         }
 
@@ -696,7 +713,10 @@ impl NewRunModalWidget {
     pub fn render(frame: &mut Frame<'_>, area: Rect, app: &mut App, theme: &Theme) {
         frame.render_widget(Clear, area);
         let block = Block::default()
-            .title(Span::styled(" START NEW RUN ", theme.accent_primary_style()))
+            .title(Span::styled(
+                " START NEW RUN ",
+                theme.accent_primary_style(),
+            ))
             .borders(Borders::ALL)
             .border_type(theme.border_type())
             .border_style(theme.border_focus_style())
@@ -862,16 +882,16 @@ impl RunSwitcherWidget {
                 ListItem::new(Line::from(vec![
                     Span::styled(format!(" {}  ", run.run_id), theme.text_primary_style()),
                     Span::styled(
-                    format!(" {} ", run.status.to_ascii_uppercase()),
-                    theme.badge_style(&run.status),
-                ),
-                Span::styled(
-                    match run.cost.total_cost_usd {
-                        Some(spent) => format!("  ${spent:.4}"),
-                        None => "  pending".to_string(),
-                    },
-                    theme.text_secondary_style(),
-                ),
+                        format!(" {} ", run.status.to_ascii_uppercase()),
+                        theme.badge_style(&run.status),
+                    ),
+                    Span::styled(
+                        match run.cost.total_cost_usd {
+                            Some(spent) => format!("  ${spent:.4}"),
+                            None => "  pending".to_string(),
+                        },
+                        theme.text_secondary_style(),
+                    ),
                 ]))
             })
             .collect();

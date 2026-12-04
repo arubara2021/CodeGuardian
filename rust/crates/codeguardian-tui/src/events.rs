@@ -322,6 +322,12 @@ fn interrupt_option_count(app: &App) -> usize {
     app.projection
         .as_ref()
         .and_then(|p| p.pending_interrupt.as_ref())
-        .map(|i| if i.options.is_empty() { 2 } else { i.options.len() })
+        .map(|i| {
+            if i.options.is_empty() {
+                2
+            } else {
+                i.options.len()
+            }
+        })
         .unwrap_or(2)
 }

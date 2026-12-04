@@ -143,25 +143,34 @@ pub struct SlotProjection {
 }
 
 /// Live token and USD cost projection for a run.
+///
+/// Aliases mirror the daemon's `CostProjection.to_dict()` wire keys.
+/// `total_cost_usd` is `Option` because the daemon emits an explicit `null`
+/// while spend is pending; a plain `f64` would fail the whole
+/// `RunProjection` decode and silently drop every live update.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct CostProjection {
     #[serde(default)]
     pub status: String,
     #[serde(default)]
-    pub total_cost_usd: f64,
-    #[serde(default)]
+    pub total_cost_usd: Option<f64>,
+    #[serde(default, alias = "budget_usd")]
     pub budget_ceiling_usd: Option<f64>,
-    #[serde(default)]
+    #[serde(default, alias = "budget_remaining_usd")]
     pub remaining_budget_usd: Option<f64>,
-    #[serde(default)]
+    #[serde(default, alias = "input_tokens")]
     pub total_input_tokens: u64,
-    #[serde(default)]
+    #[serde(default, alias = "output_tokens")]
     pub total_output_tokens: u64,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
 /// Normalized completion progress projection.
+///
+/// `percent` is `Option` because the daemon emits `null` while the
+/// denominator is unknown (`estimating: true`). Rendering that as `0%`
+/// would invent progress the engine has not reported.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ProgressProjection {
     #[serde(default)]
@@ -171,12 +180,39 @@ pub struct ProgressProjection {
     #[serde(default)]
     pub unit_label: String,
     #[serde(default)]
-    pub percent: f64,
+    pub percent: Option<f64>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
+/// Accept both plain decision-id strings and the daemon's structured option
+/// objects (`{"id": ..., "label": ...}`). The `id` is exactly what
+/// `interrupt.resolve` expects as `decision`, so callers keep working with a
+/// flat list of ids while the wire shape is honored.
+fn deserialize_interrupt_options<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = Option::<Vec<Value>>::deserialize(deserializer)?.unwrap_or_default();
+    let mut ids = Vec::with_capacity(raw.len());
+    for item in raw {
+        match item {
+            Value::String(id) => ids.push(id),
+            Value::Object(map) => {
+                if let Some(Value::String(id)) = map.get("id") {
+                    ids.push(id.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(ids)
+}
+
 /// Human-in-the-loop approval or clarification interrupt payload.
+///
+/// `prompt` aliases the daemon's `title` (the question or approval request)
+/// and `context` aliases its `payload`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PendingInterrupt {
     #[serde(default)]
@@ -187,11 +223,11 @@ pub struct PendingInterrupt {
     pub kind: String,
     #[serde(default)]
     pub slot: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "title")]
     pub prompt: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_interrupt_options")]
     pub options: Vec<String>,
-    #[serde(default)]
+    #[serde(default, alias = "payload")]
     pub context: Value,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -228,6 +264,9 @@ pub struct RunProjection {
 }
 
 /// Intra-phase activity stream entry replayed and streamed per run.
+///
+/// The daemon names these fields `summary` and `payload`; without the
+/// aliases every stream row rendered an empty message.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ActivityEvent {
     #[serde(default)]
@@ -238,11 +277,11 @@ pub struct ActivityEvent {
     pub slot: String,
     #[serde(default)]
     pub kind: String,
-    #[serde(default)]
+    #[serde(default, alias = "summary")]
     pub message: String,
     #[serde(default)]
     pub timestamp: String,
-    #[serde(default)]
+    #[serde(default, alias = "payload")]
     pub metadata: Value,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -1124,5 +1163,113 @@ async fn wait_or_drain_closed(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn decodes_daemon_projection_with_pending_nulls() {
+        let wire = json!({
+            "run_id": "run-wire",
+            "seq": 5,
+            "status": "running",
+            "active_slot": "analyst",
+            "slots": [
+                {"name": "recon", "group": "discovery", "status": "completed",
+                 "attempt": 1, "duration_ms": 19851, "summary": "recon completed",
+                 "error_code": null, "suggested_action": null}
+            ],
+            "cost": {
+                "status": "pending",
+                "total_cost_usd": null,
+                "by_role": {},
+                "input_tokens": 4200,
+                "output_tokens": 950,
+                "cached_tokens": 0,
+                "budget_usd": 2.0,
+                "budget_remaining_usd": 2.0
+            },
+            "progress": {
+                "completed_units": 1,
+                "total_units": 11,
+                "unit_label": "phases",
+                "percent": null,
+                "phase_elapsed_ms": 0,
+                "phase_estimated_ms": null,
+                "estimating": true
+            },
+            "pending_interrupt": null,
+            "error": null,
+            "audit_verified": true,
+            "updated_at": "2026-12-03T11:02:07.565929Z"
+        });
+        let proj: RunProjection =
+            serde_json::from_value(wire).expect("daemon projection must decode");
+        assert_eq!(proj.run_id, "run-wire");
+        assert_eq!(proj.slots.len(), 1);
+        assert_eq!(proj.cost.total_cost_usd, None);
+        assert_eq!(proj.cost.budget_ceiling_usd, Some(2.0));
+        assert_eq!(proj.cost.remaining_budget_usd, Some(2.0));
+        assert_eq!(proj.cost.total_input_tokens, 4200);
+        assert_eq!(proj.cost.total_output_tokens, 950);
+        assert_eq!(proj.progress.percent, None);
+        assert_eq!(proj.progress.total_units, 11);
+    }
+
+    #[test]
+    fn decodes_settled_cost_and_structured_interrupt_options() {
+        let wire = json!({
+            "run_id": "run-settled",
+            "seq": 9,
+            "status": "interrupted",
+            "cost": {"status": "settled", "total_cost_usd": 0.00125,
+                     "input_tokens": 10, "output_tokens": 4},
+            "progress": {"completed_units": 2, "total_units": 11, "percent": 18.18},
+            "pending_interrupt": {
+                "interrupt_id": "int-1",
+                "run_id": "run-settled",
+                "slot": "analyst",
+                "kind": "clarification",
+                "title": "Which module should be refactored?",
+                "summary": "The analyst requires operator clarification.",
+                "payload": {"question": "Which module?"},
+                "options": [
+                    {"id": "clarify", "label": "Provide Clarification",
+                     "requires_input": true},
+                    {"id": "abort", "label": "Abort Run", "is_destructive": true}
+                ],
+                "default_action": "abort",
+                "status": "pending"
+            }
+        });
+        let proj: RunProjection =
+            serde_json::from_value(wire).expect("interrupted projection must decode");
+        assert_eq!(proj.cost.total_cost_usd, Some(0.00125));
+        assert_eq!(proj.progress.percent, Some(18.18));
+        let intr = proj.pending_interrupt.expect("interrupt present");
+        assert_eq!(intr.prompt, "Which module should be refactored?");
+        assert_eq!(intr.options, vec!["clarify".to_string(), "abort".to_string()]);
+        assert_eq!(intr.context["question"], "Which module?");
+    }
+
+    #[test]
+    fn activity_summary_and_payload_populate_tui_fields() {
+        let wire = json!({
+            "event_id": 12,
+            "run_id": "run-wire",
+            "slot": "writer",
+            "kind": "tool_call",
+            "summary": "Applying AST edit step 2 of 4",
+            "payload": {"tool_name": "ast_patch"},
+            "timestamp": "2026-12-03T11:02:08Z"
+        });
+        let event: ActivityEvent =
+            serde_json::from_value(wire).expect("daemon activity must decode");
+        assert_eq!(event.message, "Applying AST edit step 2 of 4");
+        assert_eq!(event.metadata["tool_name"], "ast_patch");
     }
 }

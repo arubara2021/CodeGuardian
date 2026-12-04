@@ -130,20 +130,20 @@ mod tests {
                     ..Default::default()
                 },
             ],
-            cost: CostProjection {
-                status: "active".to_string(),
-                total_cost_usd: 0.1234,
-                budget_ceiling_usd: Some(2.0),
-                total_input_tokens: 4200,
-                total_output_tokens: 950,
-                ..Default::default()
-            },
-            progress: ProgressProjection {
-                completed_units: 1,
-                total_units: 2,
-                percent: 50.0,
-                ..Default::default()
-            },
+        cost: CostProjection {
+            status: "active".to_string(),
+            total_cost_usd: Some(0.1234),
+            budget_ceiling_usd: Some(2.0),
+            total_input_tokens: 4200,
+            total_output_tokens: 950,
+            ..Default::default()
+        },
+        progress: ProgressProjection {
+            completed_units: 1,
+            total_units: 2,
+            percent: Some(50.0),
+            ..Default::default()
+        },
             diff: Some("--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -1,2 +1,2 @@\n-old\n+new\n".to_string()),
             blast_radius: Some(json!({
                 "band": "review",

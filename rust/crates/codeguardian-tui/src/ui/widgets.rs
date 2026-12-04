@@ -291,24 +291,22 @@ impl BudgetAuditCard {
                 proj.cost.budget_ceiling_usd,
                 proj.cost.total_input_tokens,
                 proj.cost.total_output_tokens,
-                proj.progress.percent.clamp(0.0, 100.0),
+                proj.progress.percent,
             ),
-            None => (0.0, None, 0, 0, 0.0),
+            None => (None, None, 0, 0, None),
         };
-
-        let cost_line = match ceiling {
-            Some(cap) => Line::from(vec![
-                Span::styled(" Spend: ", theme.text_muted_style()),
-                Span::styled(
-                    format!("${:.4} / ${:.2}", cost_usd, cap),
-                    theme.text_primary_style(),
-                ),
-            ]),
-            None => Line::from(vec![
-                Span::styled(" Spend: ", theme.text_muted_style()),
-                Span::styled(format!("${:.4}", cost_usd), theme.text_primary_style()),
-            ]),
+        // Pending spend is not zero: the daemon reports null until a model
+        // call settles, so the card says "pending" rather than inventing $0.
+        let spend_text = match (cost_usd, ceiling) {
+            (Some(spent), Some(cap)) => format!("${spent:.4} / ${cap:.2}"),
+            (Some(spent), None) => format!("${spent:.4}"),
+            (None, Some(cap)) => format!("pending / ${cap:.2}"),
+            (None, None) => "pending".to_string(),
         };
+        let cost_line = Line::from(vec![
+            Span::styled(" Spend: ", theme.text_muted_style()),
+            Span::styled(spend_text, theme.text_primary_style()),
+        ]);
         frame.render_widget(Paragraph::new(cost_line), rows[0]);
 
         let tok_line = Line::from(vec![
@@ -320,14 +318,19 @@ impl BudgetAuditCard {
         ]);
         frame.render_widget(Paragraph::new(tok_line), rows[1]);
 
+        let gauge_fraction = pct.unwrap_or(0.0).clamp(0.0, 100.0);
+        let gauge_label = match pct {
+            Some(value) => format!("{value:.0}%"),
+            None => "estimating".to_string(),
+        };
         let gauge = Gauge::default()
             .gauge_style(
                 Style::default()
                     .fg(theme.accent_primary)
                     .bg(theme.bg_hover),
             )
-            .percent(pct.round() as u16)
-            .label(format!("{:.0}%", pct));
+            .percent(gauge_fraction.round() as u16)
+            .label(gauge_label);
         frame.render_widget(gauge, rows[2]);
 
         let audit_span = match &app.audit_status {
@@ -859,13 +862,16 @@ impl RunSwitcherWidget {
                 ListItem::new(Line::from(vec![
                     Span::styled(format!(" {}  ", run.run_id), theme.text_primary_style()),
                     Span::styled(
-                        format!(" {} ", run.status.to_ascii_uppercase()),
-                        theme.badge_style(&run.status),
-                    ),
-                    Span::styled(
-                        format!("  ${:.4}", run.cost.total_cost_usd),
-                        theme.text_secondary_style(),
-                    ),
+                    format!(" {} ", run.status.to_ascii_uppercase()),
+                    theme.badge_style(&run.status),
+                ),
+                Span::styled(
+                    match run.cost.total_cost_usd {
+                        Some(spent) => format!("  ${spent:.4}"),
+                        None => "  pending".to_string(),
+                    },
+                    theme.text_secondary_style(),
+                ),
                 ]))
             })
             .collect();

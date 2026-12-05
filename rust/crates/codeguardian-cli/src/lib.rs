@@ -469,12 +469,13 @@ async fn execute_rpc_pause(args: &PauseArgs, opts: &GlobalOpts) -> Result<i32> {
     let mut client = DaemonRpcClient::connect_or_spawn(opts).await?;
     let run_id = match args.run_id.clone() {
         Some(id) => id,
-        None => match client.latest_run_id(Some("running")).await? {
+        None => match client.latest_run_id().await? {
             Some(id) => id,
-            None => client
-                .latest_run_id(None)
-                .await?
-                .ok_or_else(|| anyhow::anyhow!("no recorded run found to pause"))?,
+            None => {
+                client.close().await;
+                eprintln!("error: no active run to pause; pass an explicit run id");
+                return Ok(2);
+            }
         },
     };
     let res = client.pause_run(Some(&run_id)).await;
@@ -563,8 +564,14 @@ async fn execute_rpc_account(args: &AccountArgs, opts: &GlobalOpts) -> Result<i3
     client.close().await;
     let payload = res?;
     match mode {
-        OutputMode::Json | OutputMode::Sarif => {
+        OutputMode::Json => {
             println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        OutputMode::Sarif => {
+            anyhow::bail!(
+                "--sarif is not supported for 'account'; it reports credential \
+                     state, not diagnostics. Use --json for machine-readable output."
+            );
         }
         OutputMode::Quiet => {
             let ok = payload.get("ok").and_then(Value::as_bool).unwrap_or(false);
@@ -820,6 +827,65 @@ async fn stream_rpc_run(
     res
 }
 
+/// SARIF tool driver name for a run-family command label.
+fn sarif_driver_name(label: &str) -> String {
+    format!("codeguardian-{}", label.to_ascii_lowercase())
+}
+
+/// Build a SARIF 2.1.0 document from a run-family RPC payload.
+///
+/// The envelope matches `cg verify --sarif` and `cg check --sarif` so one
+/// consumer parses every CodeGuardian SARIF stream. A failed run contributes
+/// one result carrying the engine's domain code, message, and suggested
+/// action. A run with no error contributes an empty `results` array, which is
+/// a truthful "nothing to report" for that run.
+fn sarif_from_run_payload(label: &str, payload: &Value) -> Value {
+    let projection = payload.get("projection").unwrap_or(payload);
+    let mut results: Vec<Value> = Vec::new();
+    if let Some(err) = projection.get("error").filter(|v| !v.is_null()) {
+        let code = err
+            .get("code")
+            .and_then(Value::as_str)
+            .or_else(|| err.get("error_code").and_then(Value::as_str))
+            .unwrap_or("ERROR");
+        let message = err
+            .get("message")
+            .and_then(Value::as_str)
+            .unwrap_or("Execution failed");
+        let mut result = json!({
+            "ruleId": code,
+            "level": "error",
+            "message": { "text": message },
+            "locations": [],
+        });
+        if let Some(action) = err
+            .get("suggested_action")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|a| !a.is_empty())
+        {
+            result["help"] = json!({ "text": action });
+        }
+        if let Some(run_id) = projection.get("run_id").and_then(Value::as_str) {
+            result["partialFingerprints"] = json!({ "runId": run_id });
+        }
+        results.push(result);
+    }
+    json!({
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {
+                "driver": {
+                    "name": sarif_driver_name(label),
+                    "version": env!("CARGO_PKG_VERSION"),
+                }
+            },
+            "results": results,
+        }]
+    })
+}
+
 /// Emit the machine/human payload for a completed RPC command.
 ///
 /// In Human mode a streamed run (top-level `run_id` plus `projection`) has
@@ -828,8 +894,19 @@ async fn stream_rpc_run(
 /// status line. Non-streamed payloads keep their informative rendering.
 fn emit_rpc_result(label: &str, payload: &Value, mode: OutputMode) -> Result<()> {
     match mode {
-        OutputMode::Json | OutputMode::Sarif => {
+        OutputMode::Json => {
             println!("{}", serde_json::to_string_pretty(payload)?);
+        }
+        OutputMode::Sarif => {
+            if matches!(label, "Run" | "Resume" | "Pause") {
+                let sarif = sarif_from_run_payload(label, payload);
+                println!("{}", serde_json::to_string_pretty(&sarif)?);
+            } else {
+                anyhow::bail!(
+                    "--sarif is not supported for '{label}'; it reports state, not \
+                     diagnostics. Use --json for machine-readable output."
+                );
+            }
         }
         OutputMode::Quiet => {
             if let Some(run_id) = payload.get("run_id").and_then(Value::as_str) {
@@ -1095,5 +1172,56 @@ mod tests {
             data: Some(json!({"error_code": "FILE_NOT_FOUND", "category": "system"})),
         };
         assert_eq!(exit_code_for_error(&anyhow::Error::new(mislabeled)), 2);
+    }
+
+    #[test]
+    fn sarif_envelope_matches_the_local_verify_shape() {
+        let doc = sarif_from_run_payload("Run", &json!({"status": "completed"}));
+        assert_eq!(doc["version"], "2.1.0");
+        assert!(doc["$schema"]
+            .as_str()
+            .is_some_and(|s| s.contains("sarif-2.1.0")));
+        assert_eq!(doc["runs"][0]["tool"]["driver"]["name"], "codeguardian-run");
+        assert_eq!(doc["runs"][0]["results"].as_array().map(Vec::len), Some(0));
+    }
+
+    #[test]
+    fn sarif_carries_the_domain_code_and_suggested_action() {
+        let payload = json!({
+            "run_id": "run-x",
+            "projection": {
+                "run_id": "run-x",
+                "status": "failed",
+                "error": {
+                    "code": "FILE_NOT_FOUND",
+                    "message": "target did not resolve to a declaration",
+                    "suggested_action": "Verify the target file path exists."
+                }
+            }
+        });
+        let doc = sarif_from_run_payload("Run", &payload);
+        let results = doc["runs"][0]["results"].as_array().expect("results array");
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0]["ruleId"], "FILE_NOT_FOUND");
+        assert_eq!(results[0]["level"], "error");
+        assert_eq!(
+            results[0]["help"]["text"],
+            "Verify the target file path exists."
+        );
+        assert_eq!(results[0]["partialFingerprints"]["runId"], "run-x");
+    }
+
+    #[test]
+    fn sarif_accepts_the_wire_error_code_key() {
+        let payload = json!({
+            "status": "failed",
+            "error": {"error_code": "MODEL_AUTH_FAILED", "message": "no key"}
+        });
+        let doc = sarif_from_run_payload("Resume", &payload);
+        assert_eq!(doc["runs"][0]["results"][0]["ruleId"], "MODEL_AUTH_FAILED");
+        assert_eq!(
+            doc["runs"][0]["tool"]["driver"]["name"],
+            "codeguardian-resume"
+        );
     }
 }

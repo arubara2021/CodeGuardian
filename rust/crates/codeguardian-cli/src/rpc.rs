@@ -111,7 +111,6 @@ impl RpcStreamEvent {
 
     /// Return the monotonic projection sequence number (`seq`), if present.
     #[allow(dead_code)]
-    #[allow(dead_code)]
     pub fn seq(&self) -> Option<u64> {
         self.raw.get("seq").and_then(Value::as_u64).or_else(|| {
             self.raw
@@ -398,6 +397,27 @@ fn build_authenticated_ws_request(ws_url: &str, token: Option<&str>) -> Result<R
     Ok(request)
 }
 
+/// Return the newest run the daemon will actually accept a pause for.
+///
+/// Mirrors the daemon's pausable status set. Selecting on status here means
+/// the CLI never targets a terminal run and reports the refusal itself
+/// instead of spending a round-trip on a guaranteed rejection.
+fn first_pausable_run_id(listed: &Value) -> Option<String> {
+    listed
+        .get("runs")
+        .and_then(Value::as_array)?
+        .iter()
+        .find(|run| {
+            matches!(
+                run.get("status").and_then(Value::as_str),
+                Some("running" | "idle")
+            )
+        })?
+        .get("run_id")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+}
+
 /// Async WebSocket JSON-RPC 2.0 client connected to the CodeGuardian daemon.
 pub struct DaemonRpcClient {
     ws: WsStream,
@@ -547,8 +567,22 @@ impl DaemonRpcClient {
         params: Value,
         events_tx: Option<&UnboundedSender<RpcStreamEvent>>,
     ) -> Result<Value> {
-        let payload = inject_idempotency_key(params, "run.start");
-        let start_val = self.call_streaming("run.start", payload, events_tx).await?;
+        self.run_and_watch("run.start", params, events_tx).await
+    }
+
+    /// Acknowledge a mutating run command, then subscribe and watch to terminal.
+    ///
+    /// Shared by `run.start` and `run.resume` so both report a finished run
+    /// rather than the `running` acknowledgement. `events_tx` of `None`
+    /// returns the acknowledgement immediately; that is the `--detach` path.
+    async fn run_and_watch(
+        &mut self,
+        method: &str,
+        params: Value,
+        events_tx: Option<&UnboundedSender<RpcStreamEvent>>,
+    ) -> Result<Value> {
+        let payload = inject_idempotency_key(params, method);
+        let start_val = self.call_streaming(method, payload, events_tx).await?;
 
         let Some(tx) = events_tx else {
             return Ok(start_val);
@@ -737,8 +771,7 @@ impl DaemonRpcClient {
         params: Value,
         events_tx: Option<&UnboundedSender<RpcStreamEvent>>,
     ) -> Result<Value> {
-        let payload = inject_idempotency_key(params, "run.resume");
-        self.call_streaming("run.resume", payload, events_tx).await
+        self.run_and_watch("run.resume", params, events_tx).await
     }
 
     /// Pause an active run at the next phase boundary (`run.pause`) with idempotency protection.
@@ -791,15 +824,9 @@ impl DaemonRpcClient {
     }
 
     /// Resolve the most recent run identifier, optionally filtered by status.
-    pub async fn latest_run_id(&mut self, status: Option<&str>) -> Result<Option<String>> {
-        let payload = self.list_runs(status, 1).await?;
-        Ok(payload
-            .get("runs")
-            .and_then(Value::as_array)
-            .and_then(|runs| runs.first())
-            .and_then(|run| run.get("run_id"))
-            .and_then(Value::as_str)
-            .map(str::to_string))
+    pub async fn latest_run_id(&mut self) -> Result<Option<String>> {
+        let payload = self.list_runs(None, 20).await?;
+        Ok(first_pausable_run_id(&payload))
     }
 
     /// Subscribe to real-time projection, activity, and interrupt events for `run_id` (`run.subscribe`).
@@ -1099,5 +1126,28 @@ mod tests {
                 .and_then(|v| v.to_str().ok()),
             Some("Bearer tok-xyz")
         );
+    }
+
+    #[test]
+    fn pausable_selection_skips_terminal_runs() {
+        let listed = json!({"runs": [
+            {"run_id": "run-done", "status": "completed"},
+            {"run_id": "run-failed", "status": "failed"},
+            {"run_id": "run-live", "status": "running"}
+        ]});
+        assert_eq!(first_pausable_run_id(&listed).as_deref(), Some("run-live"));
+    }
+
+    #[test]
+    fn pausable_selection_accepts_idle_and_rejects_all_terminal() {
+        let idle = json!({"runs": [{"run_id": "run-idle", "status": "idle"}]});
+        assert_eq!(first_pausable_run_id(&idle).as_deref(), Some("run-idle"));
+        let dead = json!({"runs": [
+            {"run_id": "a", "status": "failed"},
+            {"run_id": "b", "status": "paused"},
+            {"run_id": "c", "status": "stopped"}
+        ]});
+        assert!(first_pausable_run_id(&dead).is_none());
+        assert!(first_pausable_run_id(&json!({"runs": []})).is_none());
     }
 }

@@ -95,10 +95,7 @@ fn read_meminfo_total_mb() -> io::Result<u64> {
     for line in content.lines() {
         if let Some(rest) = line.strip_prefix("MemTotal:") {
             let kb = parse_first_u64(rest).ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "cannot parse MemTotal value",
-                )
+                io::Error::new(io::ErrorKind::InvalidData, "cannot parse MemTotal value")
             })?;
             return Ok(kb / 1024);
         }

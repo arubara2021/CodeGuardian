@@ -311,10 +311,7 @@ fn is_dereference_object(cpg: &CodePropertyGraph, node_id: u32) -> bool {
         Some(n) => n,
         None => return false,
     };
-    if !matches!(
-        parent_node.kind,
-        NodeKind::Attribute | NodeKind::Subscript
-    ) {
+    if !matches!(parent_node.kind, NodeKind::Attribute | NodeKind::Subscript) {
         return false;
     }
     first_ast_child(cpg, parent) == Some(node_id)

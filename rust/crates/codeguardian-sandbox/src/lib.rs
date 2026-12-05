@@ -28,9 +28,7 @@ pub mod seatbelt;
 
 use thiserror::Error;
 
-pub use backend::{
-    ExecutionRequest, ExecutionResult, SandboxBackend, SandboxHandle, SandboxSpec,
-};
+pub use backend::{ExecutionRequest, ExecutionResult, SandboxBackend, SandboxHandle, SandboxSpec};
 pub use bubblewrap::BubblewrapBackend;
 pub use docker::DockerBackend;
 pub use firecracker::FirecrackerBackend;

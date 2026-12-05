@@ -71,13 +71,8 @@ impl LanguageModule for RustModule {
             "parameter" | "self_parameter" => NodeKind::Parameter,
             "arguments" => NodeKind::Argument,
             "type_cast_expression" => NodeKind::TypeCast,
-            "integer_literal"
-            | "float_literal"
-            | "string_literal"
-            | "raw_string_literal"
-            | "char_literal"
-            | "boolean_literal"
-            | "unit_expression" => NodeKind::Literal,
+            "integer_literal" | "float_literal" | "string_literal" | "raw_string_literal"
+            | "char_literal" | "boolean_literal" | "unit_expression" => NodeKind::Literal,
             "array_expression" => NodeKind::List,
             "tuple_expression" => NodeKind::Tuple,
             _ => NodeKind::Other(raw_id),

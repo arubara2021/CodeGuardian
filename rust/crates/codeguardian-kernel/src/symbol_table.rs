@@ -77,10 +77,7 @@ impl SymbolTable {
             .entry(symbol.simple_name.clone())
             .or_default()
             .push(index);
-        self.by_file
-            .entry(symbol.file_id)
-            .or_default()
-            .push(index);
+        self.by_file.entry(symbol.file_id).or_default().push(index);
         self.symbols.push(symbol);
         index
     }

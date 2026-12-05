@@ -32,8 +32,7 @@ use thiserror::Error;
 use codeguardian_kernel::{CodePropertyGraph, EdgeKind, NodeKind};
 
 pub use callers::{
-    compute_direct_callers, compute_transitive_callers, CallKind, Caller,
-    MAX_TRANSITIVE_CALLERS,
+    compute_direct_callers, compute_transitive_callers, CallKind, Caller, MAX_TRANSITIVE_CALLERS,
 };
 pub use contracts::{detect_contract_violations, ContractViolation, Risk};
 pub use coverage::{detect_coverage_gaps, CoverageGap, GAP_REASON};
@@ -41,8 +40,7 @@ pub use recommendation::{
     recommend, Recommendation, BLOCK_THRESHOLD, CRITICAL_FORCES_BLOCK, REVIEW_THRESHOLD,
 };
 pub use score::{
-    compute_blast_score, W_CONTRACT_VIOLATION, W_COVERAGE_GAP, W_DIRECT_CALLER,
-    W_TRANSITIVE_CALLER,
+    compute_blast_score, W_CONTRACT_VIOLATION, W_COVERAGE_GAP, W_DIRECT_CALLER, W_TRANSITIVE_CALLER,
 };
 
 /// A target for blast radius analysis.

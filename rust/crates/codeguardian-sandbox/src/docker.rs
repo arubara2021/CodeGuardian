@@ -117,14 +117,24 @@ impl DockerBackend {
             || combined_lower.contains("is the docker daemon running")
             || combined_lower.contains("error during connect")
         {
-            format!("docker daemon not reachable: {}", first_non_empty_line(&combined))
+            format!(
+                "docker daemon not reachable: {}",
+                first_non_empty_line(&combined)
+            )
         } else if combined_lower.contains("wsl")
             || combined_lower.contains("could not be found")
             || combined_lower.contains("not found in this")
         {
-            format!("docker is not available on this host: {}", first_non_empty_line(&combined))
+            format!(
+                "docker is not available on this host: {}",
+                first_non_empty_line(&combined)
+            )
         } else {
-            format!("docker CLI exited with status {}: {}", output.status, first_non_empty_line(&combined))
+            format!(
+                "docker CLI exited with status {}: {}",
+                output.status,
+                first_non_empty_line(&combined)
+            )
         };
 
         Err(SandboxError::CreateFailed { reason: message })
@@ -177,21 +187,17 @@ impl DockerBackend {
         command
             .arg("--memory")
             .arg(format!("{}m", handle.memory_mb));
-        command
-            .arg("--cpus")
-            .arg(handle.cpu_cores.to_string());
+        command.arg("--cpus").arg(handle.cpu_cores.to_string());
         command
             .arg("--pids-limit")
             .arg(handle.process_limit.to_string());
         command.arg("--cap-drop").arg("ALL");
 
-        command
-            .arg("-v")
-            .arg(format!(
-                "{}:{}",
-                handle.working_dir.display(),
-                handle.working_dir.display()
-            ));
+        command.arg("-v").arg(format!(
+            "{}:{}",
+            handle.working_dir.display(),
+            handle.working_dir.display()
+        ));
         command
             .arg("-w")
             .arg(handle.working_dir.display().to_string());
@@ -284,9 +290,11 @@ impl SandboxBackend for DockerBackend {
         let container_name = Self::container_name(handle, salt);
 
         let mut command = self.build_command(&image, &container_name, handle, request);
-        let mut child = command.spawn().map_err(|err| SandboxError::ExecutionFailed {
-            reason: format!("spawn failed: {err}"),
-        })?;
+        let mut child = command
+            .spawn()
+            .map_err(|err| SandboxError::ExecutionFailed {
+                reason: format!("spawn failed: {err}"),
+            })?;
 
         if let Some(stdin_bytes) = &request.stdin {
             if let Some(mut stdin) = child.stdin.take() {

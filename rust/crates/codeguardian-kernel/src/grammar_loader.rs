@@ -99,10 +99,7 @@ impl GrammarSource for RuntimeLanguageModule {
             | "function_definition"
             | "function_item"
             | "func_declaration" => NodeKind::FunctionDef,
-            "class_declaration"
-            | "class_definition"
-            | "class_specifier"
-            | "struct_item"
+            "class_declaration" | "class_definition" | "class_specifier" | "struct_item"
             | "struct_declaration" => NodeKind::ClassDef,
             "method_declaration" | "method_definition" => NodeKind::MethodDef,
             "module" | "program" | "source_file" | "translation_unit" => NodeKind::Module,
@@ -150,11 +147,7 @@ impl GrammarLoader {
     /// Fails if the file is missing, the symbol is missing, the
     /// grammar's ABI version is incompatible with the kernel's, or the
     /// language name is already registered (built-in or runtime).
-    pub fn load(
-        &self,
-        language_name: &str,
-        library_path: &Path,
-    ) -> Result<(), GrammarLoadError> {
+    pub fn load(&self, language_name: &str, library_path: &Path) -> Result<(), GrammarLoadError> {
         load_and_register(language_name, library_path)
     }
 
@@ -190,10 +183,7 @@ fn registry() -> &'static Mutex<HashMap<String, &'static dyn GrammarSource>> {
 /// Not re-entrant with respect to the same name. The mutex is held
 /// only for the final insert, never during the shared-library load, so
 /// a slow filesystem does not block other loaders.
-pub fn load_and_register(
-    language_name: &str,
-    library_path: &Path,
-) -> Result<(), GrammarLoadError> {
+pub fn load_and_register(language_name: &str, library_path: &Path) -> Result<(), GrammarLoadError> {
     if Language::from_name(language_name).is_some() {
         return Err(GrammarLoadError::AlreadyLoaded {
             language: language_name.to_string(),

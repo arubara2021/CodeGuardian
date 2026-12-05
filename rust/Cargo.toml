@@ -16,7 +16,7 @@ members = [
 [workspace.package]
 version = "1.0.0"
 edition = "2021"
-rust-version = "1.82"
+rust-version = "1.83"
 license = "Apache-2.0"
 authors = ["CodeGuardian Contributors"]
 repository = "https://github.com/codeguardian/codeguardian"

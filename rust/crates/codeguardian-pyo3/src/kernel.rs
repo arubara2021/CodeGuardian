@@ -39,7 +39,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
-use codeguardian_kernel::query::{DeclarationInfo, is_declaration_kind};
+use codeguardian_kernel::query::{is_declaration_kind, DeclarationInfo};
 use codeguardian_kernel::{
     dispatch_by_name, list_runtime_languages, load_and_register, CodePropertyGraph, CpgError,
     GrammarLoadError, KernelError as CoreKernelError, NodeKind, SourceFile,
@@ -56,10 +56,7 @@ pub fn kernel_version() -> String {
 /// Build a Code Property Graph from source files and return it in the
 /// serialized wire format.
 #[pyfunction]
-pub fn build_graph(
-    py: Python<'_>,
-    sources: Vec<(String, String, String)>,
-) -> PyResult<Vec<u8>> {
+pub fn build_graph(py: Python<'_>, sources: Vec<(String, String, String)>) -> PyResult<Vec<u8>> {
     let mut parsed: Vec<SourceFile> = Vec::with_capacity(sources.len());
     for (path, language_name, content) in sources {
         if dispatch_by_name(&language_name).is_none() {
@@ -116,11 +113,7 @@ pub fn graph_summary<'py>(py: Python<'py>, data: &[u8]) -> PyResult<Bound<'py, P
 
 /// Load a runtime tree-sitter grammar from a shared library.
 #[pyfunction]
-pub fn load_grammar(
-    py: Python<'_>,
-    language_name: String,
-    library_path: String,
-) -> PyResult<()> {
+pub fn load_grammar(py: Python<'_>, language_name: String, library_path: String) -> PyResult<()> {
     let path_buf = PathBuf::from(&library_path);
     py.allow_threads(move || load_and_register(&language_name, &path_buf))
         .map_err(|err| map_grammar_load_error(py, &err))
@@ -167,8 +160,7 @@ impl PyCPG {
     #[new]
     fn new(py: Python<'_>, data: &[u8]) -> PyResult<Self> {
         let mut cursor = Cursor::new(data);
-        let graph =
-            CodePropertyGraph::read_from(&mut cursor).map_err(|e| map_cpg_error(py, &e))?;
+        let graph = CodePropertyGraph::read_from(&mut cursor).map_err(|e| map_cpg_error(py, &e))?;
         Ok(PyCPG { graph })
     }
 
@@ -281,7 +273,11 @@ impl PyCPG {
         clone_root: String,
     ) -> PyResult<String> {
         let file_id = self.graph.file_id(&file_path).ok_or_else(|| {
-            py_error(py, "FILE_NOT_FOUND", format!("file not in graph: {file_path}"))
+            py_error(
+                py,
+                "FILE_NOT_FOUND",
+                format!("file not in graph: {file_path}"),
+            )
         })?;
         let node_id = self
             .graph
@@ -412,9 +408,7 @@ fn resolve_under_root(root: &Path, file_path: &str) -> Result<PathBuf, String> {
         .canonicalize()
         .map_err(|e| format!("file not resolvable: {e}"))?;
     if !canonical.starts_with(&canonical_root) {
-        return Err(format!(
-            "file path escapes clone root: {file_path}"
-        ));
+        return Err(format!("file path escapes clone root: {file_path}"));
     }
     Ok(canonical)
 }
@@ -537,13 +531,23 @@ pub(crate) fn map_cpg_error(py: Python<'_>, err: &CpgError) -> PyErr {
         CpgError::InvalidHeaderSize(size) => {
             let details = PyDict::new(py);
             let _ = details.set_item("size", *size);
-            build_exception(py, "INVALID_HEADER_SIZE", &err.to_string(), details.into_any())
+            build_exception(
+                py,
+                "INVALID_HEADER_SIZE",
+                &err.to_string(),
+                details.into_any(),
+            )
         }
         CpgError::ChecksumMismatch { expected, actual } => {
             let details = PyDict::new(py);
             let _ = details.set_item("expected", *expected);
             let _ = details.set_item("actual", *actual);
-            build_exception(py, "CHECKSUM_MISMATCH", &err.to_string(), details.into_any())
+            build_exception(
+                py,
+                "CHECKSUM_MISMATCH",
+                &err.to_string(),
+                details.into_any(),
+            )
         }
         CpgError::Truncated { expected, actual } => {
             let details = PyDict::new(py);
@@ -554,12 +558,22 @@ pub(crate) fn map_cpg_error(py: Python<'_>, err: &CpgError) -> PyErr {
         CpgError::UnknownNodeKind(code) => {
             let details = PyDict::new(py);
             let _ = details.set_item("code", *code);
-            build_exception(py, "UNKNOWN_NODE_KIND", &err.to_string(), details.into_any())
+            build_exception(
+                py,
+                "UNKNOWN_NODE_KIND",
+                &err.to_string(),
+                details.into_any(),
+            )
         }
         CpgError::UnknownEdgeKind(code) => {
             let details = PyDict::new(py);
             let _ = details.set_item("code", *code);
-            build_exception(py, "UNKNOWN_EDGE_KIND", &err.to_string(), details.into_any())
+            build_exception(
+                py,
+                "UNKNOWN_EDGE_KIND",
+                &err.to_string(),
+                details.into_any(),
+            )
         }
         CpgError::Corrupt { reason } => {
             let details = PyDict::new(py);

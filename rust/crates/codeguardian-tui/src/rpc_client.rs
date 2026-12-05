@@ -28,6 +28,9 @@ static IDEMPOTENCY_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 /// Errors produced by daemon discovery, WebSocket handshake, or RPC framing.
 #[derive(Debug, Error)]
+// Reserved error taxonomy. `HttpHeader` belongs to the typed handshake
+// failure path; keeping the variant preserves the wire error surface.
+#[allow(dead_code)]
 pub enum RpcClientError {
     #[error("daemon lockfile not found at {0}")]
     LockfileMissing(PathBuf),
@@ -42,7 +45,7 @@ pub enum RpcClientError {
     HttpHeader(String),
 
     #[error("WebSocket transport failure: {0}")]
-    WebSocket(#[from] tokio_tungstenite::tungstenite::Error),
+    WebSocket(#[from] Box<tokio_tungstenite::tungstenite::Error>),
 }
 
 /// Discovery metadata persisted by the Python daemon in `daemon.json`.
@@ -306,6 +309,9 @@ pub struct AuditVerifyResult {
 
 /// Outbound commands sent from the UI loop to the background RPC worker.
 #[derive(Debug, Clone)]
+// Full outbound command vocabulary. `build_rpc_payload` already routes
+// every variant; the TUI constructs the remainder in the deferred upgrade.
+#[allow(dead_code)]
 pub enum RpcCommand {
     Ping,
     ListRuns {
@@ -375,6 +381,10 @@ pub enum RpcCommand {
 
 /// Inbound notifications and responses pushed to the UI loop.
 #[derive(Debug, Clone)]
+// Every field here is decoded from a daemon notification. Dropping an
+// unread field would discard wire data, so the full event is retained
+// even where the current UI does not yet render it.
+#[allow(dead_code)]
 pub enum RpcEvent {
     Connected {
         ws_url: String,

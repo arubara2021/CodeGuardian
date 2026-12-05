@@ -213,17 +213,12 @@ impl<'a> CfgBuilder<'a> {
         };
         match kind {
             NodeKind::If => self.build_if(node_id),
-            NodeKind::While
-            | NodeKind::For
-            | NodeKind::Loop
-            | NodeKind::SelectStatement => self.build_loop(node_id),
+            NodeKind::While | NodeKind::For | NodeKind::Loop | NodeKind::SelectStatement => {
+                self.build_loop(node_id)
+            }
             NodeKind::Try => self.build_try(node_id),
-            NodeKind::With | NodeKind::Synchronized | NodeKind::Lock => {
-                self.build_with(node_id)
-            }
-            NodeKind::Return | NodeKind::Yield => {
-                self.build_terminator(node_id, ExitKind::Return)
-            }
+            NodeKind::With | NodeKind::Synchronized | NodeKind::Lock => self.build_with(node_id),
+            NodeKind::Return | NodeKind::Yield => self.build_terminator(node_id, ExitKind::Return),
             NodeKind::Raise => self.build_terminator(node_id, ExitKind::Raise),
             NodeKind::Break => self.build_terminator(node_id, ExitKind::Break),
             NodeKind::Continue => self.build_terminator(node_id, ExitKind::Continue),

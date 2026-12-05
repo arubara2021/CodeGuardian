@@ -16,8 +16,8 @@ use pyo3::types::PyDict;
 
 use codeguardian_policy::{
     check_plugin_permissions as policy_check_plugin_permissions,
-    check_sandbox_spec as policy_check_sandbox_spec, FilesystemLevel, HostLimits, PluginPermissions,
-    PluginPolicy, PolicyError, SandboxPolicy,
+    check_sandbox_spec as policy_check_sandbox_spec, FilesystemLevel, HostLimits,
+    PluginPermissions, PluginPolicy, PolicyError, SandboxPolicy,
 };
 use codeguardian_sandbox::{ResourceQuota, SandboxSpec};
 
@@ -75,8 +75,7 @@ pub fn check_plugin_permissions(
     allow_process_spawn: bool,
     allowed_env_keys: Vec<String>,
 ) -> PyResult<()> {
-    let requested_level =
-        parse_filesystem_level(&filesystem).map_err(PyValueError::new_err)?;
+    let requested_level = parse_filesystem_level(&filesystem).map_err(PyValueError::new_err)?;
     let allowed_level =
         parse_filesystem_level(&allowed_filesystem).map_err(PyValueError::new_err)?;
 
@@ -149,10 +148,7 @@ fn map_policy_error(py: Python<'_>, err: &PolicyError) -> PyErr {
                 details.into_any(),
             )
         }
-        PolicyError::PluginPermissionDenied {
-            plugin,
-            permission,
-        } => {
+        PolicyError::PluginPermissionDenied { plugin, permission } => {
             let details = PyDict::new(py);
             let _ = details.set_item("plugin", plugin);
             let _ = details.set_item("permission", permission);

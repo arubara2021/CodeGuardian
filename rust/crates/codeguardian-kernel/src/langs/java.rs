@@ -40,11 +40,7 @@ impl LanguageModule for JavaModule {
             "field_declaration" => NodeKind::Assignment,
             "formal_parameter" | "spread_parameter" => NodeKind::Parameter,
             "argument_list" => NodeKind::Argument,
-            "block"
-            | "constructor_body"
-            | "class_body"
-            | "interface_body"
-            | "enum_body"
+            "block" | "constructor_body" | "class_body" | "interface_body" | "enum_body"
             | "static_initializer" => NodeKind::Block,
             "if_statement" => NodeKind::If,
             "for_statement" | "enhanced_for_statement" => NodeKind::For,

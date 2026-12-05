@@ -238,7 +238,10 @@ pub trait SandboxBackend: Send + Sync {
 pub(crate) fn sanitize_env(env: &HashMap<String, String>) -> Result<(), SandboxError> {
     for key in env.keys() {
         let upper = key.to_ascii_uppercase();
-        if FORBIDDEN_ENV_KEYS.iter().any(|k| k.to_ascii_uppercase() == upper) {
+        if FORBIDDEN_ENV_KEYS
+            .iter()
+            .any(|k| k.to_ascii_uppercase() == upper)
+        {
             return Err(SandboxError::ForbiddenEnvKey { key: key.clone() });
         }
     }
@@ -251,14 +254,16 @@ pub(crate) fn sanitize_env(env: &HashMap<String, String>) -> Result<(), SandboxE
 /// to a top-level system directory.
 pub(crate) fn validate_working_dir(path: &Path) -> Result<PathBuf, SandboxError> {
     const FORBIDDEN: &[&str] = &[
-        "/", "/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/root", "/run",
-        "/sbin", "/sys", "/usr", "/var",
+        "/", "/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/root", "/run", "/sbin",
+        "/sys", "/usr", "/var",
     ];
 
-    let canonical = path.canonicalize().map_err(|err| SandboxError::WorkingDirInvalid {
-        path: path.display().to_string(),
-        reason: format!("cannot resolve: {err}"),
-    })?;
+    let canonical = path
+        .canonicalize()
+        .map_err(|err| SandboxError::WorkingDirInvalid {
+            path: path.display().to_string(),
+            reason: format!("cannot resolve: {err}"),
+        })?;
 
     if !canonical.is_dir() {
         return Err(SandboxError::WorkingDirInvalid {

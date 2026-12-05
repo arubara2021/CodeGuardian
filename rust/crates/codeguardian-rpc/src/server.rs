@@ -75,7 +75,12 @@ impl RpcServer {
         let parsed: Value = match serde_json::from_str(trimmed) {
             Ok(value) => value,
             Err(_) => {
-                return Some(error_response(Value::Null, PARSE_ERROR, "Parse error", None));
+                return Some(error_response(
+                    Value::Null,
+                    PARSE_ERROR,
+                    "Parse error",
+                    None,
+                ));
             }
         };
         let id = parsed.get("id").cloned();
@@ -117,11 +122,7 @@ impl RpcServer {
     /// Serve requests from ``reader``, writing responses to ``writer``.
     ///
     /// Returns when ``reader`` reaches EOF. IO errors are propagated.
-    pub fn serve<R: BufRead, W: Write>(
-        &self,
-        reader: R,
-        mut writer: W,
-    ) -> io::Result<()> {
+    pub fn serve<R: BufRead, W: Write>(&self, reader: R, mut writer: W) -> io::Result<()> {
         for line in reader.lines() {
             let line = line?;
             if let Some(response) = self.handle_line(&line) {

@@ -143,14 +143,10 @@ fn mark_reachable(cpg: &CodePropertyGraph, start: u32, visited: &mut HashSet<u32
 fn is_test_file(path: &str) -> bool {
     let base = basename(path);
     if path.ends_with(".py") {
-        return base.starts_with("test_")
-            || base.ends_with("_test.py")
-            || path.contains("/tests/");
+        return base.starts_with("test_") || base.ends_with("_test.py") || path.contains("/tests/");
     }
     if path.ends_with(".ts") || path.ends_with(".tsx") {
-        return base.contains(".test.")
-            || base.contains(".spec.")
-            || path.contains("/__tests__/");
+        return base.contains(".test.") || base.contains(".spec.") || path.contains("/__tests__/");
     }
     false
 }

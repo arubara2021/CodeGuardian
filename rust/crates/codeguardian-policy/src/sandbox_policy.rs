@@ -44,10 +44,7 @@ impl SandboxPolicy {
 /// Checks the quota's three fields in order — memory, CPU, process
 /// limit — then checks the language. The first failure is returned.
 /// The spec is unchanged; the check does not mutate.
-pub fn check_sandbox_spec(
-    spec: &SandboxSpec,
-    policy: &SandboxPolicy,
-) -> Result<(), PolicyError> {
+pub fn check_sandbox_spec(spec: &SandboxSpec, policy: &SandboxPolicy) -> Result<(), PolicyError> {
     if spec.quota.memory_mb > policy.max_quota.memory_mb {
         return Err(PolicyError::SandboxSpecRejected {
             reason: format!(
@@ -78,10 +75,7 @@ pub fn check_sandbox_spec(
         .any(|language| language == &spec.language)
     {
         return Err(PolicyError::SandboxSpecRejected {
-            reason: format!(
-                "language '{}' is not permitted by policy",
-                spec.language
-            ),
+            reason: format!("language '{}' is not permitted by policy", spec.language),
         });
     }
     Ok(())

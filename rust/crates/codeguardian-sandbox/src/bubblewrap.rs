@@ -123,7 +123,10 @@ impl BubblewrapBackend {
 
         command.arg("--ro-bind").arg("/").arg("/");
         command.arg("--tmpfs").arg("/tmp");
-        command.arg("--bind").arg(&handle.working_dir).arg(&handle.working_dir);
+        command
+            .arg("--bind")
+            .arg(&handle.working_dir)
+            .arg(&handle.working_dir);
         command.arg("--proc").arg("/proc");
         command.arg("--dev").arg("/dev");
 
@@ -206,9 +209,11 @@ impl SandboxBackend for BubblewrapBackend {
         let start = Instant::now();
 
         let mut command = self.build_command(handle, request);
-        let mut child = command.spawn().map_err(|err| SandboxError::ExecutionFailed {
-            reason: format!("spawn failed: {err}"),
-        })?;
+        let mut child = command
+            .spawn()
+            .map_err(|err| SandboxError::ExecutionFailed {
+                reason: format!("spawn failed: {err}"),
+            })?;
 
         if let Some(stdin_bytes) = &request.stdin {
             if let Some(mut stdin) = child.stdin.take() {

@@ -34,6 +34,9 @@ impl AnimationEngine {
     }
 
     /// Return whether animations are currently enabled.
+    // Reserved accessor for the deferred TUI status surface; the
+    // render loop reads `enabled` directly today.
+    #[allow(dead_code)]
     pub fn is_enabled(&self) -> bool {
         self.enabled
     }

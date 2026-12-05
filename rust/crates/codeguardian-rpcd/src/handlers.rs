@@ -292,10 +292,7 @@ fn handle_from_json(value: &Value) -> Result<SandboxHandle, RpcError> {
         .get("memory_mb")
         .and_then(Value::as_u64)
         .unwrap_or(1024) as u32;
-    let cpu_cores = value
-        .get("cpu_cores")
-        .and_then(Value::as_u64)
-        .unwrap_or(2) as u32;
+    let cpu_cores = value.get("cpu_cores").and_then(Value::as_u64).unwrap_or(2) as u32;
     let process_limit = value
         .get("process_limit")
         .and_then(Value::as_u64)

@@ -24,9 +24,7 @@
 use thiserror::Error;
 use tree_sitter::{Node as TsNode, Parser};
 
-use crate::ast::{
-    AstArena, AstNode, FLAG_ERROR, FLAG_EXTRA, FLAG_MISSING, FLAG_NAMED, NO_NODE,
-};
+use crate::ast::{AstArena, AstNode, FLAG_ERROR, FLAG_EXTRA, FLAG_MISSING, FLAG_NAMED, NO_NODE};
 use crate::langs::GrammarSource;
 
 pub use crate::langs::Language;
@@ -128,11 +126,9 @@ pub fn parse_file(
             language: language_name.clone(),
         })?;
 
-    let tree = parser
-        .parse(source, None)
-        .ok_or(KernelError::ParseFailed {
-            language: language_name,
-        })?;
+    let tree = parser.parse(source, None).ok_or(KernelError::ParseFailed {
+        language: language_name,
+    })?;
 
     let mut arena = AstArena::new();
     let mut had_errors = false;
@@ -158,9 +154,7 @@ pub fn parse_file(
 /// The batch succeeds only if every file parses. A single catastrophic
 /// failure short-circuits the batch and returns that error. A file with
 /// ERROR nodes still succeeds; the caller inspects `had_errors`.
-pub fn parse_files(
-    inputs: &[(&dyn GrammarSource, &str)],
-) -> Result<Vec<ParseResult>, KernelError> {
+pub fn parse_files(inputs: &[(&dyn GrammarSource, &str)]) -> Result<Vec<ParseResult>, KernelError> {
     inputs
         .iter()
         .map(|&(module, source)| parse_file(module, source))
@@ -217,15 +211,7 @@ fn convert_node(
             Some(node) => node,
             None => continue,
         };
-        let child_id = convert_node(
-            child_ts,
-            source,
-            module,
-            arena,
-            id,
-            depth + 1,
-            had_errors,
-        )?;
+        let child_id = convert_node(child_ts, source, module, arena, id, depth + 1, had_errors)?;
         if previous_child == NO_NODE {
             if let Some(node) = arena.get_mut(id) {
                 node.first_child = child_id;

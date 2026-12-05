@@ -81,10 +81,9 @@ impl LanguageModule for CModule {
             "binary_expression" => NodeKind::BinaryOp,
             "unary_expression" => NodeKind::UnaryOp,
             "conditional_expression" => NodeKind::ConditionalExpression,
-            "number_literal"
-            | "string_literal"
-            | "char_literal"
-            | "concatenated_string" => NodeKind::Literal,
+            "number_literal" | "string_literal" | "char_literal" | "concatenated_string" => {
+                NodeKind::Literal
+            }
             "initializer_list" => NodeKind::List,
             "cast_expression" => NodeKind::TypeCast,
             _ => NodeKind::Other(raw_id),

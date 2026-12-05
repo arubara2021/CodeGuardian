@@ -28,11 +28,7 @@ impl<R: BufRead, W: Write> RpcClient<R, W> {
     }
 
     /// Send a request and wait for its response.
-    pub fn call(
-        &mut self,
-        method: &str,
-        params: Value,
-    ) -> io::Result<Result<Value, RpcError>> {
+    pub fn call(&mut self, method: &str, params: Value) -> io::Result<Result<Value, RpcError>> {
         let id = self.next_id;
         self.next_id = self.next_id.saturating_add(1);
         let request = json!({

@@ -143,10 +143,7 @@ pub fn compute_transitive_callers(
 /// call to a different class's method of the same name is counted. The
 /// user reads this alongside the resolved direct caller list and makes
 /// the final call.
-pub fn count_unresolved_call_sites(
-    cpg: &CodePropertyGraph,
-    target_node_id: u32,
-) -> usize {
+pub fn count_unresolved_call_sites(cpg: &CodePropertyGraph, target_node_id: u32) -> usize {
     let target = match cpg.node(target_node_id) {
         Some(n) => n,
         None => return 0,

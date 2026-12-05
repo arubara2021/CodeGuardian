@@ -938,6 +938,15 @@ Recon agent, blast radius agent, analyst, tester, writer, and the three verifier
 
 ## 19. Phase 14 — UIs (TUI, VS Code, Daemon)
 
+**Phase 14 status: COMPLETE (2026-12-05).** Shipped as a native Rust CLI
+(`cg` / `codeguardian`) plus the headless Python daemon and the Rust Ratatui
+TUI, not the Python CLI package this section originally specified. Blocks
+B-067 and B-068 (VS Code extension) were **dropped from Phase 14 by user
+decision** and are deferred post-project. The TUI visual upgrade is likewise
+deferred. See the Phase 14 closure section in `BUILD_STATE.md` for the
+delivered surface, the seven Rule 1 escalations, and the deferred register.
+
+
 **Architectural shift.** The user interface is decoupled into three parts: a headless Python daemon, a Rust TUI (Terminal User Interface), and a VS Code extension. All three communicate over a local JSON-RPC/WebSocket connection. This ensures the engine never blocks the UI, and the TUI can achieve high-performance, 60fps animations (using `ratatui` and `tachyonfx`) without the overhead of a Node.js or Python TUI runtime.
 
 ### Block B-064 — Headless Daemon and RPC

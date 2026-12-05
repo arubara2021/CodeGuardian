@@ -1,8 +1,8 @@
 # CodeGuardian — Build State
 
-**Snapshot date:** 2026-11-08
-**Last phase completed:** Phase 13 — Orchestrator (49 files across 10 blocks)
-**Next phase to start:** Phase 14 — CLI
+**Snapshot date:** 2026-12-05
+**Last phase completed:** Phase 14 - CLI, Daemon, and TUI
+**Next phase to start:** Phase 15 - MCP and Reporters
 **Phase 0 remaining work:** Deferred to the end of the build, per user decision
 
 ---
@@ -119,6 +119,77 @@ Test state at the Phase 12 v2 boundary: **1547 passed, 14 skipped, 7 xfailed, 5 
 
 ---
 
+## Phase 14 - CLI, Daemon, and TUI (complete)
+
+**Snapshot:** 2026-12-05. Branch `phase-14-cli`.
+
+**Architectural deviation from BUILD_ORDER section 19.** The plan specified a
+Python CLI package (`cli/commands/`, `cli/output/`, `cli/views/`). What shipped
+is a native Rust CLI (`cg` / `codeguardian`) plus the headless Python daemon and
+the Rust Ratatui TUI. The Python side kept `cli/daemon.py`, `cli/rpc.py`, and
+`cli/wiring.py`; the command surface, output modes, and inline renderer live in
+`rust/crates/codeguardian-cli/`. The VS Code extension (B-067, B-068) was
+dropped from Phase 14 by user decision.
+
+**Fix sequence.** Phase 14 opened with a baseline commit, then ran a verified
+fix sequence. Every step closed on raw test output before the next began.
+
+| Step | Defect closed |
+|---|---|
+| 1-5 | editable install, ruff gate, native artifact, daemon wiring baseline |
+| 6 | `cg run --json` returned the start ack; machine modes now wait for terminal |
+| 7 | ack/engine projection drift; both derive from `LEGACY_GRAPH` with semantic slot groups |
+| 8 | TUI serde wire mismatch silently dropped every daemon projection |
+| 9 | duplicate daemon spawn and ephemeral-port lockfile hijack; explicit start is persistent |
+| 10 | provider credential validity (`cg account` / `credits`), zero-token probe, live doctor |
+| 11 | unpriced cost telemetry and canonical audit path |
+| 12 | real SARIF 2.1.0 for runs, explicit refusal for info queries, resume waits, honest pause default |
+| 13 | clippy gate, MSRV declaration, workspace rustfmt |
+| 14 | full regression and this closure record |
+
+**Test state at the Phase 14 boundary:** `1936 passed, 14 skipped, 7 xfailed,
+5 xpassed`. Delta from Phase 13's 1771 is +165. Skipped, xfailed, and xpassed
+counts are unchanged, so no known-gap test regressed.
+
+`scripts/cli_gate.sh` reports **13 PASS / 0 FAIL - ALL GREEN**. `preflight.py`
+passes syntax, runtime contract, and daemon wiring. `ruff check` is clean.
+`cargo fmt --all --check` is clean. `cargo clippy --workspace --all-targets
+-D warnings` finishes with no errors.
+
+**Rule 1 escalations in Phase 14 (all approved in writing):**
+
+| File | Nature |
+|---|---|
+| `core/orchestrator/phase_graph.py` | additive `PhaseSlot.group`, default `"default"` |
+| `core/orchestrator/phase_graphs/legacy.py` | semantic group per slot |
+| `core/orchestrator/projection.py` | additive `settled_calls` / `unpriced_calls` on `CostProjection` |
+| `core/orchestrator/cost_ledger.py` | carry call counts into the projection |
+| `core/orchestrator/langgraph_orchestrator.py` | optional `audit_path_for` resolver; default behaviour unchanged |
+| `cli/wiring.py` | `canonical_audit_path` single source of truth |
+| settled Phase 6/7 Rust crates | `cargo fmt` whitespace only, plus MSRV declaration alignment |
+
+**What Phase 14 explicitly does NOT deliver (deferred, recorded not hidden):**
+
+| Item | Why deferred | Target |
+|---|---|---|
+| VS Code extension (B-067, B-068) | dropped by user decision | post-project |
+| TUI visual upgrade | user deferred until the project is complete | post-project |
+| Graceful pause at a phase boundary | `pause` sets the root cancellation token, so the in-flight slot is cancelled and surfaces `SYS_INTERNAL`; `resume` then replays a cancelled slot. A fix changes the Phase 13 loop invariant. | Phase 15+ |
+| `cg check --fix --sarif` emits two SARIF documents | the local check emits one, then forwards to `run` which emits another | Phase 15+ |
+| Live unpriced-cost render | proven by unit tests only; no `local` provider is declared in `registry.json`, so no live unpriced run exists | when a local provider ships |
+| `project_test_suite` renders `pending` forever | the optional slot is unregistered; marking it `skipped` requires `loop.py` | Phase 15+ |
+| No CPG reuse across runs of the same commit | 5-20s recon on every invocation on a Windows-mounted filesystem | Phase 15+ |
+| `pin-project-lite v0.2.18` yanked | lockfile hygiene; a build warning, not a failure | next `cargo update` |
+
+**What Phase 15 consumes from Phase 14:** the daemon's `account.dispatch`,
+`config.dispatch`, `run.*`, `skill.*`, and `audit.verify` RPC surface; the
+`RunProjection` wire shape including `settled_calls` / `unpriced_calls`;
+`canonical_audit_path(home, run_id)` as the one audit location; and the
+`cg` exit-code contract (0 ok, 2 user, 3 auth, 4 context, 5 apply/sandbox,
+6 network/model, 7 paused/stopped, 10 system).
+
+---
+
 ## Test counts
 
 | Phase boundary | Passing | Skipped | Xfailed | Xpassed | Deep test |
@@ -138,9 +209,10 @@ Test state at the Phase 12 v2 boundary: **1547 passed, 14 skipped, 7 xfailed, 5 
 | Phase 11 complete | 1367 | 14 | 7 | 5 | 87 pass, 2 fail, 0 skip, 2 xfail |
 | Phase 12 v2 complete | 1547 | 14 | 7 | 5 | unchanged from Phase 11 |
 | **Phase 13 complete** | **1771** | **14** | **7** | **5** | **httpx 65/0/2; scrapy 57/1/2 (1 fail, 2 skip, 1 warn)** |
+| **Phase 14 complete** | **1936** | **14** | **7** | **5** | not re-run; Phase 13 deep-test results stand |
 
 **Pytest command:** `PYTHONPATH=python python3 -m pytest tests/ -q`
-**Current result:** `1771 passed, 14 skipped, 7 xfailed, 5 xpassed`
+**Current result:** `1936 passed, 14 skipped, 7 xfailed, 5 xpassed`
 
 **Ruff:** `ruff check python/codeguardian/ tests/ sandtest/` → `All checks passed!`
 
@@ -200,18 +272,18 @@ Rule 1 escalations performed across all phases. Every rewrite is additive at the
 
 1. Read `skills.md`, `BUILD_ORDER.md`, `BUILD_STATE.md` (this file), `docs/summaries/Phase_13.md`, `docs/summaries/Phase_13_walls_and_handoff.md`, and `docs/public-api.md`.
 2. Read `docs/git-workflow.md` for the branch and commit workflow.
-3. Do not attempt to re-verify Phases 1 through 13. They are green. Trust the state.
+3. Do not attempt to re-verify Phases 1 through 14. They are green. Trust the state.
 4. Ask the user to `source .venv/bin/activate` before any Python command.
 5. Confirm `cargo --version` works inside the venv. If it fails, the venv activate script no longer appends `$HOME/.cargo/bin`.
-6. Start **Phase 14 — CLI**. Read `BUILD_ORDER.md` §19 and `docs/04-architecture.md` §7.
-7. Create the branch first: `git checkout -b phase-14-cli`. All Phase 14 work happens on that branch.
+6. Start **Phase 15 - MCP and Reporters**. Read `BUILD_ORDER.md` section 20 and the Phase 14 closure section above.
+7. Create the branch first: `git checkout -b phase-15-mcp`. All Phase 15 work happens on that branch.
 8. **Phase 14 consumes Phase 13's public surface.** Specifically:
    - `LangGraphOrchestrator.run(config)`, `.resume(run_id)`, `.pause(run_id)`, `.get_state(run_id)`
    - The `RunConfig`, `RunResult`, `RunState` dataclasses from `codeguardian.interfaces.orchestrator`
    - `LegacyGraph` as the default `PhaseGraph`
    - The `CheckpointSupervisor` for the `resume` subcommand
 9. **Phase 14 must address the residuals the deep test surfaced.** G-33 (analyst 413 surfaces as a SKIP in the deep test; the CLI must translate it into a user-facing refusal). Per-phase progress output so an 11-minute run does not look frozen. The `recovery.md` from the roadmap is a Phase 14 concern if it is not built into the orchestrator first.
-10. **Phase 14 must not change the orchestrator, the loop, the registry, the evidence bus, or the verifier stack.** Those are the structural invariants; they survive any CLI.
+10. **Phase 15 must not change the orchestrator, the loop, the registry, the evidence bus, or the verifier stack.** Phase 14's escalations above are closed; they are not a precedent.
 
 ---
 
@@ -249,7 +321,7 @@ Gaps identified across Phases 1 through 13. Recorded here so they are not forgot
 | G-10 | Rust `RpcServer` never exercised against real input | Closed by Phase 7 | rpcd exercises it via JSON-RPC |
 | G-11 | `test_config_secrets.py` does not exist | Phase 1 backlog | Deferred by user decision |
 | G-12 | Rust error-to-Python mapping at bridge boundary | Partially closed | JSON-RPC still maps all errors to `SYS_INTERNAL` |
-| G-13 | CLI exit-code mapping not written | **Phase 14** | Design specified, code does not exist |
+| G-13 | CLI exit-code mapping not written | **Closed by Phase 14** | `exit_code_for_payload` / `exit_code_for_error` ship in the Rust CLI |
 | G-14 | Phase 0 B-004 through B-009 deferred | End of build | 30 files, no runtime impact |
 | G-15 | C/C++ function names not extracted | Next kernel phase | `extract_name_id` does not walk declarator chains |
 | G-16 | Cross-file call resolution incomplete | Next kernel phase | Narrowed by Phase 9 but not closed |

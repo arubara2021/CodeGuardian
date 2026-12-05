@@ -116,6 +116,7 @@ __all__ = [
     "append_audit_entry",
     "bind_interrupt_bridge",
     "build_engine",
+    "canonical_audit_path",
     "open_sandbox",
 ]
 
@@ -779,6 +780,16 @@ def _audit_lock(path: Path) -> threading.Lock:
         return lock
 
 
+def canonical_audit_path(home: Path, run_id: str) -> Path:
+    """Return the one canonical audit-log path for ``run_id``.
+
+    The writer, ``RunResult.audit_path``, the daemon's ``audit.verify``, and
+    the Rust ``cg audit`` resolver all name this file. Defining it once is
+    what keeps those four from drifting apart.
+    """
+    return home / "runs" / run_id / "audit.jsonl"
+
+
 def append_audit_entry(home: Path, entry: Mapping[str, Any]) -> str:
     """Append one hash-chained audit entry compatible with the Rust verifier.
 
@@ -787,7 +798,7 @@ def append_audit_entry(home: Path, entry: Mapping[str, Any]) -> str:
     payload hashes for the same logical entry.
     """
     run_id = str(entry.get("run_id") or "daemon")
-    path = home / "runs" / run_id / "audit.jsonl"
+    path = canonical_audit_path(home, run_id)
     with _audit_lock(path):
         path.parent.mkdir(parents=True, exist_ok=True)
         prev_hash = "GENESIS"
@@ -1181,6 +1192,7 @@ def build_engine(config: Any) -> EngineBundle:
         repo_root=repo_root,
         config_home=home,
         resume_factory=factory.resume_factory,
+        audit_path_for=lambda run_id: canonical_audit_path(home, run_id),
     )
     return EngineBundle(
         router=RpcRouter(),

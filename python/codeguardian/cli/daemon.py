@@ -758,7 +758,18 @@ class DaemonServer:
             session.projection = projection
         if self._query_service is not None:
             try:
-                self._query_service.persist_projection(projection)
+                # Persist the real ledger entries alongside the snapshot.
+                # Without them the read model synthesizes one placeholder
+                # entry from the token totals, which erases the per-role
+                # settled/unpriced split the projection now reports.
+                self._query_service.persist_projection(
+                    projection,
+                    cost_entries=(
+                        session.cost_ledger.entries
+                        if session is not None and session.cost_ledger is not None
+                        else ()
+                    ),
+                )
             except Exception as exc:
                 logger.debug("projection persistence failed: %s", exc)
         await self.broadcaster.publish_projection(projection.run_id, projection)

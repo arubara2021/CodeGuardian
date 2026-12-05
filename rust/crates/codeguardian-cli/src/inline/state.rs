@@ -104,6 +104,10 @@ pub struct CostView {
     pub status: String,
     pub total_usd: Option<f64>,
     pub budget_usd: Option<f64>,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub settled_calls: u64,
+    pub unpriced_calls: u64,
 }
 
 impl Default for CostView {
@@ -112,7 +116,18 @@ impl Default for CostView {
             status: "pending".to_string(),
             total_usd: None,
             budget_usd: None,
+            input_tokens: 0,
+            output_tokens: 0,
+            settled_calls: 0,
+            unpriced_calls: 0,
         }
+    }
+}
+
+impl CostView {
+    /// Total tokens the run actually consumed, whether priced or not.
+    pub fn total_tokens(&self) -> u64 {
+        self.input_tokens + self.output_tokens
     }
 }
 
@@ -472,6 +487,22 @@ impl InlineState {
             status: text(cost.get("status")).unwrap_or_else(|| "pending".to_string()),
             total_usd: cost.get("total_cost_usd").and_then(Value::as_f64),
             budget_usd: cost.get("budget_usd").and_then(Value::as_f64),
+            input_tokens: cost
+                .get("input_tokens")
+                .and_then(Value::as_u64)
+                .unwrap_or(0),
+            output_tokens: cost
+                .get("output_tokens")
+                .and_then(Value::as_u64)
+                .unwrap_or(0),
+            settled_calls: cost
+                .get("settled_calls")
+                .and_then(Value::as_u64)
+                .unwrap_or(0),
+            unpriced_calls: cost
+                .get("unpriced_calls")
+                .and_then(Value::as_u64)
+                .unwrap_or(0),
         }
     }
 
@@ -622,5 +653,23 @@ mod tests {
         }));
         assert_eq!(state.progress.percent, None);
         assert!(state.progress.estimating);
+    }
+
+    #[test]
+    fn unpriced_call_counts_and_tokens_are_read() {
+        let mut state = InlineState::default();
+        state.apply_projection(&json!({
+            "run_id": "run-local", "seq": 4, "status": "completed",
+            "cost": {
+                "status": "pending", "total_cost_usd": null,
+                "input_tokens": 500, "output_tokens": 120,
+                "settled_calls": 0, "unpriced_calls": 2
+            },
+            "slots": []
+        }));
+        assert_eq!(state.cost.unpriced_calls, 2);
+        assert_eq!(state.cost.settled_calls, 0);
+        assert_eq!(state.cost.total_tokens(), 620);
+        assert_eq!(state.cost.total_usd, None);
     }
 }

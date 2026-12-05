@@ -86,6 +86,48 @@ fn format_ms(ms: u64) -> String {
     }
 }
 
+/// Abbreviate a token count for a single-line telemetry cell.
+fn format_tokens(tokens: u64) -> String {
+    if tokens >= 1_000_000 {
+        format!("{:.1}M", tokens as f64 / 1_000_000.0)
+    } else if tokens >= 1_000 {
+        format!("{:.1}k", tokens as f64 / 1_000.0)
+    } else {
+        tokens.to_string()
+    }
+}
+
+/// Honest cost telemetry: settled USD, explicit unpriced work, or pending.
+///
+/// A run whose model calls carry no price is not a $0.00 run. It reports the
+/// token volume it actually consumed and says the price is unknown. A
+/// terminal run that made no model calls at all reports nothing, because
+/// nothing is pending.
+fn cost_label(state: &InlineState) -> Option<String> {
+    let cost = &state.cost;
+    if let Some(usd) = cost.total_usd {
+        if cost.unpriced_calls > 0 {
+            return Some(format!("${usd:.3} · {} unpriced", cost.unpriced_calls));
+        }
+        return Some(format!("${usd:.3}"));
+    }
+    if cost.unpriced_calls > 0 {
+        let tokens = cost.total_tokens();
+        if tokens > 0 {
+            return Some(format!("unpriced · {} tokens", format_tokens(tokens)));
+        }
+        return Some(format!("unpriced · {} calls", cost.unpriced_calls));
+    }
+    if cost.settled_calls == 0
+        && !state.terminal
+        && cost.status == "pending"
+        && state.run_id.is_some()
+    {
+        return Some("cost pending".to_string());
+    }
+    None
+}
+
 fn band_tint(band: &str) -> Rgb {
     match band.trim().to_ascii_lowercase().as_str() {
         "block" => palette::CORAL,
@@ -351,10 +393,13 @@ pub fn stage_row(
 
     let mut right: Vec<String> = Vec::new();
     if stage.key == "swarm" {
-        if let Some(cost) = state.cost.total_usd {
-            right.push(paint(mode, palette::TEXT_DIM, &format!("${cost:.3}")));
-        } else if state.cost.status == "pending" && state.run_id.is_some() {
-            right.push(paint(mode, palette::TEXT_MUTED, "cost pending"));
+        if let Some(label) = cost_label(state) {
+            let tint = if state.cost.total_usd.is_some() {
+                palette::TEXT_DIM
+            } else {
+                palette::TEXT_MUTED
+            };
+            right.push(paint(mode, tint, &label));
         }
         if stage.state == StepState::Running {
             right.push(paint(
@@ -502,9 +547,9 @@ pub fn summary_line(state: &InlineState, style: Style, final_frame: bool) -> Str
                 &format_ms(state.elapsed_ms),
             ));
         }
-        if let Some(cost) = state.cost.total_usd {
+        if let Some(label) = cost_label(state) {
             seg.push_str("  ");
-            seg.push_str(&paint(mode, palette::TEXT_DIM, &format!("${cost:.3}")));
+            seg.push_str(&paint(mode, palette::TEXT_DIM, &label));
         }
         right = seg;
     } else if state.is_busy() {
@@ -796,6 +841,71 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn terminal_unpriced_run_reports_tokens_not_zero_dollars() {
+        let mut state = InlineState::default();
+        state.apply_projection(&json!({
+            "run_id": "run-local", "seq": 9, "status": "completed",
+            "cost": {
+                "status": "pending", "total_cost_usd": null,
+                "input_tokens": 500, "output_tokens": 120,
+                "settled_calls": 0, "unpriced_calls": 2
+            },
+            "slots": [
+                { "name": "recon", "status": "completed" },
+                { "name": "writer", "status": "completed" }
+            ]
+        }));
+        assert_eq!(cost_label(&state).as_deref(), Some("unpriced · 620 tokens"));
+        let frame = compose_frame(
+            &state,
+            RowExtras::default(),
+            None,
+            style(100, ColorMode::Plain),
+            true,
+        );
+        let joined = frame.join("\n");
+        assert!(joined.contains("unpriced · 620 tokens"));
+        assert!(!joined.contains("$0.000"));
+    }
+
+    #[test]
+    fn terminal_run_without_model_calls_reports_no_cost() {
+        let mut state = InlineState::default();
+        state.apply_projection(&json!({
+            "run_id": "run-fail", "seq": 6, "status": "failed",
+            "cost": { "status": "pending", "total_cost_usd": null },
+            "slots": [{ "name": "recon", "status": "completed" }]
+        }));
+        assert!(cost_label(&state).is_none());
+    }
+
+    #[test]
+    fn live_pending_cost_still_reads_pending() {
+        let mut state = InlineState::default();
+        state.apply_projection(&json!({
+            "run_id": "run-live", "seq": 1, "status": "running",
+            "cost": { "status": "pending", "total_cost_usd": null },
+            "slots": [{ "name": "recon", "status": "running" }]
+        }));
+        assert_eq!(cost_label(&state).as_deref(), Some("cost pending"));
+    }
+
+    #[test]
+    fn mixed_run_reports_settled_usd_and_unpriced_count() {
+        let mut state = InlineState::default();
+        state.apply_projection(&json!({
+            "run_id": "run-mixed", "seq": 9, "status": "completed",
+            "cost": {
+                "status": "settled", "total_cost_usd": 0.00125,
+                "input_tokens": 900, "output_tokens": 300,
+                "settled_calls": 1, "unpriced_calls": 3
+            },
+            "slots": [{ "name": "writer", "status": "completed" }]
+        }));
+        assert_eq!(cost_label(&state).as_deref(), Some("$0.001 · 3 unpriced"));
     }
 
     #[test]

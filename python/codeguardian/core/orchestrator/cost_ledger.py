@@ -418,6 +418,8 @@ class CostLedger:
                     cached_tokens=self._cached_tokens,
                     budget_usd=budget,
                     budget_remaining_usd=budget,
+                    settled_calls=0,
+                    unpriced_calls=self._unpriced_calls,
                 )
 
             by_role = {
@@ -444,6 +446,8 @@ class CostLedger:
                 cached_tokens=self._cached_tokens,
                 budget_usd=budget,
                 budget_remaining_usd=remaining,
+                settled_calls=self._settled_calls,
+                unpriced_calls=self._unpriced_calls,
             )
 
     def to_dict(self) -> dict[str, Any]:

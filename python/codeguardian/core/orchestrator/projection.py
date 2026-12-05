@@ -187,8 +187,16 @@ class CostProjection:
     cached_tokens: int = 0
     budget_usd: float | None = None
     budget_remaining_usd: float | None = None
+    # Call counts travel with the projection so a client can tell a run that
+    # is still in flight from a run whose model calls carry no price. Without
+    # them, "pending" is the only available word for both, and an unpriced
+    # local run would have to be rendered as a fabricated $0.00.
+    settled_calls: int = 0
+    unpriced_calls: int = 0
 
     def __post_init__(self) -> None:
+        if self.settled_calls < 0 or self.unpriced_calls < 0:
+            raise ValueError("CostProjection call counts must be non-negative")
         if self.status == "pending" and self.total_cost_usd is not None:
             raise ValueError(
                 "CostProjection with status='pending' must have total_cost_usd=None"
@@ -208,6 +216,8 @@ class CostProjection:
             "cached_tokens": self.cached_tokens,
             "budget_usd": self.budget_usd,
             "budget_remaining_usd": self.budget_remaining_usd,
+            "settled_calls": self.settled_calls,
+            "unpriced_calls": self.unpriced_calls,
         }
 
     @classmethod
@@ -230,6 +240,8 @@ class CostProjection:
             cached_tokens=int(data.get("cached_tokens", 0)),
             budget_usd=budget,
             budget_remaining_usd=remaining,
+            settled_calls=int(data.get("settled_calls", 0)),
+            unpriced_calls=int(data.get("unpriced_calls", 0)),
         )
 
 

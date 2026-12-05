@@ -258,6 +258,7 @@ class LangGraphOrchestrator:
         observer: LoopObserver | None = None,
         resume_factory: ResumeFactory | None = None,
         side_effect_slots: frozenset[str] = frozenset({"sandbox_verify"}),
+        audit_path_for: Callable[[str], Path] | None = None,
     ) -> None:
         self._store = store
         self._registry = registry
@@ -272,6 +273,11 @@ class LangGraphOrchestrator:
         self._observer = observer
         self._resume_factory = resume_factory
         self._side_effect_slots = side_effect_slots
+        # The audit writer owns the canonical log location. Accepting it as a
+        # resolver keeps RunResult.audit_path pointing at the same file the
+        # writer appends to and `cg audit` verifies, instead of guessing a
+        # second location under artifact_dir that never exists.
+        self._audit_path_for = audit_path_for
         self._run_tokens: dict[str, CancellationToken] = {}
         self._slot_snapshots: dict[tuple[str, str], Snapshot] = {}
         self._idempotency_cache: dict[str, tuple[str, str, dict[str, Any]]] = {}
@@ -1182,7 +1188,11 @@ class LangGraphOrchestrator:
         diff_path = artifact_dir / "diff.patch"
         blast_path = artifact_dir / "blast_radius.json"
         verification_path = artifact_dir / "verification.json"
-        audit_path = artifact_dir / "audit.jsonl"
+        audit_path = (
+            self._audit_path_for(run_id)
+            if self._audit_path_for is not None
+            else artifact_dir / "audit.jsonl"
+        )
         return RunResult(
             run_id=run_id,
             status=status,

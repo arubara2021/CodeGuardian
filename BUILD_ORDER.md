@@ -1021,6 +1021,17 @@ delivered surface, the seven Rule 1 escalations, and the deferred register.
 
 ## 20. Phase 15 — MCP and Reporters
 
+**Phase 15 status: COMPLETE (2026-12-07).** Delivered as an anti-corruption
+boundary over the official MCP Python SDK plus four CodeGuardian policy layers
+(session pool, namespaced catalog, host-allowlisted egress, result quarantine),
+an outbound server whose tools route through the one daemon, and a reporter
+package. `cg mcp` and `cg mcp --check` are the entry points. Blocks B-071
+through B-075 are closed; the file list grew beyond the planned 17 because each
+policy layer maps to a documented failure mode. See the Phase 15 closure
+section in `BUILD_STATE.md` for the delivered surface, the six Rule 1
+escalations, the working-tree regression incident, and the deferred register.
+
+
 ### Block B-071 — MCP Client
 
 | File | Purpose |

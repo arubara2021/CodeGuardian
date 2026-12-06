@@ -1,8 +1,8 @@
 # CodeGuardian — Build State
 
-**Snapshot date:** 2026-12-05
-**Last phase completed:** Phase 14 - CLI, Daemon, and TUI
-**Next phase to start:** Phase 15 - MCP and Reporters
+**Snapshot date:** 2026-12-07
+**Last phase completed:** Phase 15 - MCP and Reporters
+**Next phase to start:** Phase 16 - Full Assembly
 **Phase 0 remaining work:** Deferred to the end of the build, per user decision
 
 ---
@@ -190,6 +190,94 @@ passes syntax, runtime contract, and daemon wiring. `ruff check` is clean.
 
 ---
 
+## Phase 15 - MCP and Reporters (complete)
+
+**Snapshot:** 2026-12-07. Branch `phase-16-assembly` carries the Phase 15 commit.
+
+**Architecture.** The official MCP Python SDK owns the protocol; CodeGuardian
+owns the policy. Exactly one module (`core/mcp/boundary.py`) imports `mcp`, and
+a test asserts no other module does. Above that boundary sit four policy layers
+the SDK cannot supply: a bounded session pool, a namespaced tool catalog with
+description-hash pinning, host-allowlisted egress, and result quarantine.
+
+**Delivered surface.**
+
+| Layer | Modules |
+|---|---|
+| Boundary / lifecycle | `mcp/boundary.py`, `transports.py`, `session_pool.py`, `types.py` |
+| Identity / safety | `mcp/catalog.py`, `egress.py`, `quarantine.py`, migration `008_mcp_catalog.sql` |
+| Selection / client | `mcp/selection.py`, `client.py`, `[mcp]` config, `mcp.dispatch` RPC (24 methods) |
+| Outbound server | `mcp/server.py`, `server_facade.py`, `tools.py`, `interrupt_bridge.py` |
+| Entry point | `cli/mcp_serve.py` + Rust `cg mcp` / `cg mcp --check` |
+| Reporters | `reporting/_artifacts.py`, `diff.py`, `blast_summary.py`, `pr_description.py`, `run_summary.py`, `json_reporter.py`, `markdown_reporter.py`, `sarif.py` (facade) |
+
+**Invariants proven by tests, not asserted.**
+
+- `server:tool` identity; two servers may expose the same bare name; an
+  intra-server collision is refused, not merged. Enforced in SQL too.
+- A changed description hash revokes admission and re-enters quarantine.
+- A poisoned **result** from an already-admitted tool is quarantined; its text
+  never reaches a caller that would paste it into a prompt.
+- Selection never exceeds `max_tools_in_context`.
+- One session per server across N calls; idle eviction; backoff; deterministic
+  shutdown. The spawn-per-call regression is locked shut.
+- `import mcp` appears only in `boundary.py`, tree-wide.
+- Every MCP tool executes through the daemon's RPC surface. No second engine,
+  no second SQLite writer, one audit chain.
+- An MCP-originated interrupt resolves through `interrupt.resolve`.
+
+**Test state at the Phase 15 boundary:** `2046 passed, 14 skipped, 7 xfailed,
+5 xpassed`. Delta from Phase 14's 1936 is +110. Skipped, xfailed, and xpassed
+counts are unchanged, so no known-gap test regressed.
+
+`scripts/cli_gate.sh` reports **13 PASS / 0 FAIL - ALL GREEN**. `preflight.py`
+passes syntax, runtime contract, and daemon wiring. `ruff check` clean.
+`cargo test -p codeguardian-cli` reports 120 passed.
+
+**Rule 1 escalations in Phase 15 (all approved in writing):**
+
+| File | Nature |
+|---|---|
+| `core/config/schema.py` | extended the Phase 1 `MCPConfig` stub additively; every flag defaults false |
+| `core/config/defaults.py` | additive `DEFAULT_MCP_*` constants only |
+| `core/plugins/permissions.py` | additive `mcp_client_scope`; `model_inference_scope` untouched |
+| `tests/contracts/test_reporter_contract.py` | extended `_REPORTER_NAMES`; the generic test body gained a resolver because core reporters are not registry plugins. Every SARIF-specific assertion untouched. |
+| `core/reporting/run_summary.py` | additive `strict_identity` keyword; default behaviour and the non-terminal refusal unchanged |
+| `cli/rpc.py`, `cli/daemon.py` | Phase 14 files; `mcp.dispatch` added |
+
+**Process incident recorded.** The working-tree copy of
+`rust/crates/codeguardian-cli/src/lib.rs` lost its STEP-12 content mid-phase
+while `rpc.rs` kept it, producing an `E0061` signature mismatch. Every commit
+(`2807e17`, `7c3b876`, `4fc1889`, `010a1f3`) carried the correct file; the loss
+was local only. Recovery restored from HEAD after verifying 4/4 STEP-12 markers
+in each candidate revision. The lesson: verify disk against git before writing
+a patch, and never chain a FIND/REPLACE onto code from an unconfirmed prior step.
+
+**What Phase 15 explicitly does NOT deliver (deferred, recorded not hidden):**
+
+| Item | Why | Target |
+|---|---|---|
+| `ToolSelector` does not consult session health | degraded-server exclusion is enforced by the pool, not the selector | Phase 16+ |
+| `limit=0` falls through to the policy cap | `limit or default` treats 0 as falsy; the `limit_zero` stage is unreachable | Phase 16+ |
+| Agent MCP-tool injection | needs `mcp_client=` on seven settled Phase-11 agent inputs plus `wiring.py`; the pool also binds to one event loop and the orchestrator dispatches on a worker thread | Phase 16+ |
+| MCP resources and prompts | only tools are needed | post-project |
+| Server composition / proxying / OpenAPI generation | CodeGuardian is not an aggregator | post-project |
+| Client-side sampling | deprecated, and removed on protocol 2026-07-28 | never |
+| PPR over a tool dependency graph | MCP tools carry no edges in v1 | when a tool graph exists |
+| HTTP host/port not forwarded to the SDK | v2 moved transport parameters off the constructor; an HTTP bind uses the SDK default | Phase 16+ |
+| `publish_pending_interrupt` alone leaves an interrupt unresolvable | `RunInterruptBridge` registers on the session manager first; a caller that publishes without registering creates a gate the daemon cannot resolve | Phase 16+ |
+| Live unpriced-cost render | proven by unit tests only; no `local` provider is declared | when a local provider ships |
+| Graceful pause at a phase boundary | Phase 14 deferred item, still open | Phase 16+ |
+| `cg check --fix --sarif` emits two SARIF documents | Phase 14 deferred item, still open | Phase 16+ |
+
+**What Phase 16 consumes from Phase 15:** the `mcp.dispatch` RPC surface;
+`cg mcp` / `cg mcp --check` as the frontend entry point; the admitted-tool
+catalog and its `server:tool` identity; `core.reporting`'s four content
+generators and three format adapters; and `schemas/run-summary.json` v1.1
+unchanged.
+
+---
+
 ## Test counts
 
 | Phase boundary | Passing | Skipped | Xfailed | Xpassed | Deep test |
@@ -210,9 +298,10 @@ passes syntax, runtime contract, and daemon wiring. `ruff check` is clean.
 | Phase 12 v2 complete | 1547 | 14 | 7 | 5 | unchanged from Phase 11 |
 | **Phase 13 complete** | **1771** | **14** | **7** | **5** | **httpx 65/0/2; scrapy 57/1/2 (1 fail, 2 skip, 1 warn)** |
 | **Phase 14 complete** | **1936** | **14** | **7** | **5** | not re-run; Phase 13 deep-test results stand |
+| **Phase 15 complete** | **2046** | **14** | **7** | **5** | not re-run; Phase 13 deep-test results stand |
 
 **Pytest command:** `PYTHONPATH=python python3 -m pytest tests/ -q`
-**Current result:** `1936 passed, 14 skipped, 7 xfailed, 5 xpassed`
+**Current result:** `2046 passed, 14 skipped, 7 xfailed, 5 xpassed`
 
 **Ruff:** `ruff check python/codeguardian/ tests/ sandtest/` → `All checks passed!`
 
@@ -272,18 +361,18 @@ Rule 1 escalations performed across all phases. Every rewrite is additive at the
 
 1. Read `skills.md`, `BUILD_ORDER.md`, `BUILD_STATE.md` (this file), `docs/summaries/Phase_13.md`, `docs/summaries/Phase_13_walls_and_handoff.md`, and `docs/public-api.md`.
 2. Read `docs/git-workflow.md` for the branch and commit workflow.
-3. Do not attempt to re-verify Phases 1 through 14. They are green. Trust the state.
+3. Do not attempt to re-verify Phases 1 through 15. They are green. Trust the state.
 4. Ask the user to `source .venv/bin/activate` before any Python command.
 5. Confirm `cargo --version` works inside the venv. If it fails, the venv activate script no longer appends `$HOME/.cargo/bin`.
-6. Start **Phase 15 - MCP and Reporters**. Read `BUILD_ORDER.md` section 20 and the Phase 14 closure section above.
-7. Create the branch first: `git checkout -b phase-15-mcp`. All Phase 15 work happens on that branch.
+6. Start **Phase 16 - Full Assembly**. Read `BUILD_ORDER.md` section 21 and the Phase 15 closure section above.
+7. Phase 16 work continues on `phase-16-assembly`.
 8. **Phase 14 consumes Phase 13's public surface.** Specifically:
    - `LangGraphOrchestrator.run(config)`, `.resume(run_id)`, `.pause(run_id)`, `.get_state(run_id)`
    - The `RunConfig`, `RunResult`, `RunState` dataclasses from `codeguardian.interfaces.orchestrator`
    - `LegacyGraph` as the default `PhaseGraph`
    - The `CheckpointSupervisor` for the `resume` subcommand
 9. **Phase 14 must address the residuals the deep test surfaced.** G-33 (analyst 413 surfaces as a SKIP in the deep test; the CLI must translate it into a user-facing refusal). Per-phase progress output so an 11-minute run does not look frozen. The `recovery.md` from the roadmap is a Phase 14 concern if it is not built into the orchestrator first.
-10. **Phase 15 must not change the orchestrator, the loop, the registry, the evidence bus, or the verifier stack.** Phase 14's escalations above are closed; they are not a precedent.
+10. **Phase 16 must not change the orchestrator, the loop, the registry, the evidence bus, the verifier stack, or the MCP policy layers.** Phase 15's escalations above are closed; they are not a precedent.
 
 ---
 

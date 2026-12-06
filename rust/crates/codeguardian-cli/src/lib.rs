@@ -27,10 +27,10 @@ use tokio::sync::mpsc;
 use tokio::time::MissedTickBehavior;
 
 use crate::cli::{
-    AccountArgs, CheckArgs, Cli, Commands, ConfigAction, GlobalOpts, OutputMode, PauseArgs,
-    ResumeArgs, RunArgs, SkillAction, StateArgs, TuiArgs,
+    AccountArgs, CheckArgs, Cli, Commands, ConfigAction, GlobalOpts, McpArgs, OutputMode,
+    PauseArgs, ResumeArgs, RunArgs, SkillAction, StateArgs, TuiArgs,
 };
-use crate::daemon::{ensure_daemon_running, handle_daemon_command};
+use crate::daemon::{ensure_daemon_running, handle_daemon_command, resolve_python_executable};
 use crate::inline::{Capabilities, InlineRenderer};
 use crate::local::{handle_local_check, try_dispatch_local};
 use crate::rpc::{DaemonRpcClient, RpcStreamEvent};
@@ -104,6 +104,7 @@ async fn run_entrypoint(cli: Cli) -> Result<i32> {
         Commands::Skill(args) => execute_rpc_skill(&args.action, &opts).await,
         Commands::Config(args) => execute_rpc_config(args.global, &args.action, &opts).await,
         Commands::Account(args) => execute_rpc_account(&args, &opts).await,
+        Commands::Mcp(args) => execute_mcp_serve(&args, &opts).await,
         _ => unreachable!("all command variants handled above"),
     }
 }
@@ -661,6 +662,43 @@ async fn execute_rpc_account(args: &AccountArgs, opts: &GlobalOpts) -> Result<i3
         }
     }
     Ok(0)
+}
+
+/// Hand off to the Python MCP server, which connects to the one daemon.
+///
+/// The server is a frontend process, not a second engine: it routes every
+/// tool call through the running daemon's RPC surface. Nothing is printed
+/// to stdout here, because on the stdio transport stdout is the protocol
+/// stream and a stray line would corrupt it.
+async fn execute_mcp_serve(args: &McpArgs, opts: &GlobalOpts) -> Result<i32> {
+    if !matches!(args.transport.as_str(), "stdio" | "http") {
+        anyhow::bail!(
+            "unknown MCP transport {:?}; expected 'stdio' or 'http'",
+            args.transport
+        );
+    }
+    let repo_root = fs::canonicalize(&opts.repo).unwrap_or_else(|_| opts.repo.clone());
+    ensure_daemon_running(opts, false).await?;
+    let python = resolve_python_executable(&repo_root);
+    let mut cmd = Command::new(&python);
+    cmd.args(["-m", "codeguardian.cli.mcp_serve"]);
+    cmd.args(["--repo", &repo_root.display().to_string()]);
+    cmd.args([
+        "--lockfile",
+        &opts.resolved_lockfile().display().to_string(),
+    ]);
+    cmd.args(["--transport", &args.transport]);
+    if args.allow_mutating {
+        cmd.arg("--allow-mutating");
+    }
+    if args.check {
+        cmd.arg("--check");
+    }
+    cmd.current_dir(&repo_root);
+    let status = cmd
+        .status()
+        .context("failed to launch codeguardian.cli.mcp_serve")?;
+    Ok(status.code().unwrap_or(0))
 }
 
 async fn execute_rpc_config(

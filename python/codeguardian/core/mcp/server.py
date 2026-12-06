@@ -157,7 +157,14 @@ class CodeGuardianMCPServer:
         self._task = None
         if task is not None and not task.done():
             task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
+            # A cancelled stdio/HTTP transport unwinds through an anyio
+            # TaskGroup, which surfaces the reader's OSError as a
+            # BaseExceptionGroup rather than a bare CancelledError. That is
+            # expected shutdown noise, not a failure. A genuine transport
+            # failure is recorded separately by _record_outcome and raised
+            # below, so suppressing the cancelled task's exception here does
+            # not hide a real fault.
+            with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
         self._sdk = None
         self._transport = None

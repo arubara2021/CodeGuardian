@@ -231,6 +231,8 @@ pub enum Commands {
     /// Show provider credential validity, balance, and quota information.
     #[command(visible_alias = "credits")]
     Account(AccountArgs),
+    /// Serve CodeGuardian's curated tool set to an external MCP host.
+    Mcp(McpArgs),
 }
 
 #[derive(Debug, Clone, Args, Default)]
@@ -512,6 +514,19 @@ pub enum ConfigAction {
         #[arg(long, default_value_t = false)]
         offline: bool,
     },
+}
+
+#[derive(Debug, Clone, Args, Default)]
+pub struct McpArgs {
+    /// Transport to serve on: stdio for a local host, http for remote.
+    #[arg(long, default_value = "stdio")]
+    pub transport: String,
+    /// Expose state-changing tools. Off by default; an MCP host is a model.
+    #[arg(long, default_value_t = false)]
+    pub allow_mutating: bool,
+    /// Verify the daemon round trip and tool surface, then exit.
+    #[arg(long, default_value_t = false)]
+    pub check: bool,
 }
 
 #[derive(Debug, Clone, Args, Default)]

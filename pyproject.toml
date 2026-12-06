@@ -32,6 +32,7 @@ dependencies = [
     "pyyaml>=6.0",
     "tomli-w>=1.0",
     "sqlite-vec>=0.1",
+    "websockets>=12",
 ]
 
 [project.optional-dependencies]

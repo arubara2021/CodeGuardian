@@ -81,6 +81,7 @@ __all__ = [
     "extract_hosts_from_url",
     "install_audit_hook",
     "is_installed",
+    "mcp_client_scope",
     "model_inference_scope",
     "plugin_active",
     "sandbox_scope",
@@ -522,3 +523,63 @@ def sandbox_scope(
     finally:
         _SANDBOX_READ_EXTRAS.reset(extras_token)
         _SANDBOX_ROOT.reset(root_token)
+
+
+@contextmanager
+def mcp_client_scope(
+    allowed_hosts: Iterable[str],
+    permissions: PluginPermissions,
+    *,
+    server_name: str,
+) -> Iterator[None]:
+    """Bind host-allowlisted egress for one outbound MCP tool call.
+
+    Unlike ``model_inference_scope``, the permission set is supplied by
+    the caller: it is the lattice meet of the calling agent's authority
+    and the MCP server's declared authority, computed by
+    ``capability_attenuation.meet_permissions``. This function enforces
+    that set; it never widens it.
+
+    The host allowlist is what makes this scope necessary. Under
+    ``plugin_active`` the network scope is ``None``, so ``network=True``
+    permits every host. An MCP client that used ``plugin_active`` alone
+    could be pointed at an arbitrary endpoint by a hostile tool result.
+
+    ``process_spawn`` is forced off for the duration of the call. The
+    stdio transport's subprocess is spawned by the session pool outside
+    this scope, because that spawn is an operator-configured action; a
+    spawn requested *during* a tool call is an escape attempt.
+
+    Enforcement uses the same audit hook and the same context variables
+    as ``plugin_active``. The skill module's ``skill_scope`` installs a
+    second hook with its own context variable; entering both would leave
+    two permission sets in force at once. MCP egress uses this hook only.
+
+    The hook is installed here so the scope is self-sufficient. Installation
+    is idempotent, so a caller that already installed it pays nothing.
+    """
+    install_audit_hook()
+    normalized = frozenset(
+        host for raw in allowed_hosts if (host := _normalize_host(raw)) is not None
+    )
+    if normalized & _LOOPBACK_HOSTS:
+        normalized = normalized | _LOOPBACK_HOSTS
+    effective = PluginPermissions(
+        filesystem=permissions.filesystem,
+        network=permissions.network,
+        process_spawn=False,
+        env_read=tuple(sorted(set(permissions.env_read))),
+    )
+    scope = _NetworkScope(
+        allowed_hosts=normalized,
+        allow_loopback=bool(normalized & _LOOPBACK_HOSTS),
+    )
+    name_token = _ACTIVE_NAME.set(f"mcp:{server_name}")
+    perms_token = _ACTIVE.set(effective)
+    scope_token = _NET_SCOPE.set(scope)
+    try:
+        yield
+    finally:
+        _NET_SCOPE.reset(scope_token)
+        _ACTIVE.reset(perms_token)
+        _ACTIVE_NAME.reset(name_token)

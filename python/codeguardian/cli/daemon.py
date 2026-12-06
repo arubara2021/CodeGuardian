@@ -551,6 +551,7 @@ class DaemonServer:
         self._stopping = asyncio.Event()
         self._idle_task: asyncio.Task[None] | None = None
         self._last_activity_mono: float = 0.0
+        self._mcp_client: Any | None = None
 
     @property
     def token(self) -> str:
@@ -719,11 +720,15 @@ class DaemonServer:
             with contextlib.suppress(Exception):
                 await self._server.wait_closed()
             self._server = None
+        if self._mcp_client is not None:
+            with contextlib.suppress(Exception):
+                await self._mcp_client.close()
+            self._mcp_client = None
         self._remove_lockfile_if_owned()
         if self._store is not None:
             with contextlib.suppress(Exception):
                 self._store.close()
-        self._store = None
+            self._store = None
 
     def lock_info(self) -> DaemonLockInfo:
         """Build the current ``DaemonLockInfo`` descriptor."""
@@ -1942,6 +1947,227 @@ class DaemonServer:
             "probed": effective_probe,
             "accounts": accounts,
         }
+
+    async def _mcp_live(self) -> Any:
+        """Return the cached live client, building it on first use."""
+        if self._mcp_client is None:
+            self._mcp_client = self._build_mcp_client()
+        return self._mcp_client
+
+    def _mcp_catalog(self) -> Any:
+        """Return the tool catalog over the daemon's own SQLite store.
+
+        Catalog reads and relevance selection are local operations: they
+        touch no server and open no session. They therefore work while
+        ``[mcp] enabled`` is false, which is what lets an operator inspect
+        what was admitted without turning external egress on.
+        """
+        from codeguardian.core.mcp.catalog import ToolCatalog
+
+        if self._store is None:
+            raise CodeGuardianError(
+                ErrorCode.SYS_INVARIANT_VIOLATED,
+                "the MCP tool catalog requires the daemon's SQLite store",
+            )
+        return ToolCatalog(self._store, strict=load_config().mcp.quarantine_strict)
+
+    def _build_mcp_client(self) -> Any:
+        """Assemble the live MCP client. Requires ``[mcp] enabled``.
+
+        Only ``admit``, ``call``, and an explicit ``refresh`` reach a
+        server, so only those paths pay this gate.
+        """
+        from codeguardian.core.mcp.client import (
+            ClientPolicy,
+            MCPClientImpl,
+            servers_from_config,
+        )
+        from codeguardian.core.mcp.quarantine import QuarantinePolicy
+        from codeguardian.core.mcp.session_pool import SessionPool
+
+        mcp = load_config().mcp
+        if not mcp.enabled:
+            raise CodeGuardianError(
+                ErrorCode.CONFIG_INVALID,
+                "MCP is disabled; set [mcp] enabled = true to reach external servers",
+            )
+        catalog = self._mcp_catalog()
+        return MCPClientImpl(
+            servers=servers_from_config(mcp),
+            catalog=catalog,
+            pool=SessionPool(
+                max_sessions=mcp.max_sessions,
+                idle_timeout_s=mcp.idle_timeout_s,
+            ),
+            policy=ClientPolicy(
+                quarantine=QuarantinePolicy(
+                    max_bytes=mcp.quarantine_max_bytes,
+                    strict=mcp.quarantine_strict,
+                ),
+                reverify_after_s=mcp.reverify_after_s,
+            ),
+            audit_writer=lambda entry: append_audit_entry(self._home, entry),
+        )
+
+    async def _mcp_live(self) -> Any:
+        """Return the cached live client, building it on first use."""
+        if self._mcp_client is None:
+            self._mcp_client = self._build_mcp_client()
+        return self._mcp_client
+
+    async def dispatch_mcp(
+        self,
+        *,
+        action: str = "servers",
+        server: str | None = None,
+        tool: str | None = None,
+        arguments: dict[str, Any] | None = None,
+        query: str | None = None,
+        limit: int | None = None,
+        refresh: bool = False,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        """Handle ``mcp.dispatch`` with a local/live split.
+
+        Local, no egress, works while MCP is disabled:
+          ``servers``  configured server table
+          ``health``   pooled session state (empty when no client exists)
+          ``tools``    admitted catalog entries, or a bounded selection
+                       when ``query`` is supplied
+
+        Live, requires ``[mcp] enabled``:
+          ``admit``    re-discover a server and re-run admission
+          ``call``     execute an admitted tool inside the egress scope
+          ``tools`` with ``refresh=True``
+
+        A failure is never fabricated into a success. An unconfigured
+        server, an unadmitted tool, and a refused egress target each raise
+        a typed error; a quarantined payload returns ``is_error``.
+        """
+        self._touch_activity()
+        del kwargs
+
+        if action == "servers":
+            from codeguardian.core.mcp.client import servers_from_config
+
+            mcp = load_config().mcp
+            configs = servers_from_config(mcp)
+            return {
+                "ok": True,
+                "enabled": mcp.enabled,
+                "servers": [
+                    {
+                        "name": name,
+                        "transport": config.transport,
+                        "enabled": config.enabled,
+                        "endpoint": config.url or config.command,
+                        "allowed_hosts": sorted(config.allowed_hosts),
+                    }
+                    for name, config in sorted(configs.items())
+                ],
+            }
+
+        if action == "health":
+            sessions = (
+                [item.to_dict() for item in self._mcp_client.pool.health_all()]
+                if self._mcp_client is not None
+                else []
+            )
+            return {"ok": True, "sessions": sessions}
+
+        if action == "tools":
+            if query:
+                from codeguardian.core.mcp.selection import (
+                    SelectionPolicy,
+                    ToolSelector,
+                )
+
+                mcp = load_config().mcp
+                selector = ToolSelector(
+                    self._mcp_catalog(),
+                    policy=SelectionPolicy(
+                        max_tools=mcp.max_tools_in_context,
+                        token_budget=mcp.selection_token_budget,
+                        reranker_enabled=mcp.selection_reranker_enabled,
+                        embedding_enabled=mcp.selection_embedding_enabled,
+                    ),
+                )
+                bundle = await selector.select(query, server=server, limit=limit)
+                return {
+                    "ok": True,
+                    "selected": [
+                        {
+                            "name": item.name,
+                            "score": item.score,
+                            "reason": item.reason,
+                            "body": item.body,
+                            "token_count": item.token_count,
+                        }
+                        for item in bundle.items
+                    ],
+                    "truncated": bundle.truncated,
+                    "total_tokens": bundle.total_tokens,
+                    "stages_run": list(bundle.stages_run),
+                    "fallback_used": bundle.fallback_used,
+                }
+            if refresh:
+                if not server:
+                    raise CodeGuardianError(
+                        ErrorCode.CONFIG_INVALID,
+                        "Parameter 'server' is required when refresh is true",
+                    )
+                client = await self._mcp_live()
+                descriptors = await client.discover_tools(server)
+                return {
+                    "ok": True,
+                    "refreshed": True,
+                    "tools": [
+                        {
+                            "name": item.name,
+                            "description": item.description,
+                            "input_schema": item.input_schema,
+                        }
+                        for item in descriptors
+                    ],
+                }
+            catalog = self._mcp_catalog()
+            entries = (
+                catalog.list_admitted(server) if server else catalog.list_admitted()
+            )
+            return {
+                "ok": True,
+                "refreshed": False,
+                "tools": [entry.to_dict() for entry in entries],
+            }
+
+        if action == "admit":
+            if not server:
+                raise CodeGuardianError(
+                    ErrorCode.CONFIG_INVALID, "Parameter 'server' is required"
+                )
+            client = await self._mcp_live()
+            outcomes = await client.admit(server)
+            return {
+                "ok": all(item.admitted for item in outcomes),
+                "server": server,
+                "decisions": [item.to_dict() for item in outcomes],
+            }
+
+        if action == "call":
+            if not server or not tool:
+                raise CodeGuardianError(
+                    ErrorCode.CONFIG_INVALID,
+                    "Parameters 'server' and 'tool' are required",
+                )
+            client = await self._mcp_live()
+            outcome = await client.call_tool_detailed(
+                server, tool, dict(arguments or {})
+            )
+            return {"ok": not outcome.is_error, **outcome.to_dict()}
+
+        raise CodeGuardianError(
+            ErrorCode.CONFIG_INVALID, f"Unsupported mcp action: {action!r}"
+        )
 
     async def execute_idempotent(
         self,

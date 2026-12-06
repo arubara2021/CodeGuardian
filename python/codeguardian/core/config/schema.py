@@ -33,6 +33,18 @@ from .defaults import (
     DEFAULT_DATABASE,
     DEFAULT_GRAPH_RETENTION_DAYS,
     DEFAULT_LOG_LEVEL,
+    DEFAULT_MCP_CALL_TIMEOUT_S,
+    DEFAULT_MCP_CONNECT_TIMEOUT_S,
+    DEFAULT_MCP_ENABLED,
+    DEFAULT_MCP_IDLE_TIMEOUT_S,
+    DEFAULT_MCP_MAX_SESSIONS,
+    DEFAULT_MCP_MAX_TOOLS_IN_CONTEXT,
+    DEFAULT_MCP_QUARANTINE_MAX_BYTES,
+    DEFAULT_MCP_QUARANTINE_STRICT,
+    DEFAULT_MCP_REVERIFY_AFTER_S,
+    DEFAULT_MCP_SELECTION_EMBEDDING_ENABLED,
+    DEFAULT_MCP_SELECTION_RERANKER_ENABLED,
+    DEFAULT_MCP_SELECTION_TOKEN_BUDGET,
     DEFAULT_MODE,
     DEFAULT_NETWORK_DURING_DEPS,
     DEFAULT_SANDBOX_BACKEND,
@@ -356,13 +368,37 @@ class MCPServerConfig:
     command: str | None = None
     args: tuple[str, ...] = ()
     url: str | None = None
+    enabled: bool = True
+    allowed_hosts: tuple[str, ...] = ()
+    filesystem: str = "read_only"
+    network: bool = True
+    process_spawn: bool = False
+    env_read: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class MCPConfig:
-    """The ``[mcp]`` table."""
+    """The ``[mcp]`` table.
+
+    Phase 15 extends the Phase 1 stub additively. ``servers`` keeps its
+    position and default, so a configuration written before Phase 15
+    validates unchanged and reaches no external server: ``enabled``
+    defaults to false and every selection flag defaults to false.
+    """
 
     servers: tuple[MCPServerConfig, ...] = ()
+    enabled: bool = DEFAULT_MCP_ENABLED
+    max_sessions: int = DEFAULT_MCP_MAX_SESSIONS
+    idle_timeout_s: float = DEFAULT_MCP_IDLE_TIMEOUT_S
+    connect_timeout_s: float = DEFAULT_MCP_CONNECT_TIMEOUT_S
+    call_timeout_s: float = DEFAULT_MCP_CALL_TIMEOUT_S
+    max_tools_in_context: int = DEFAULT_MCP_MAX_TOOLS_IN_CONTEXT
+    selection_token_budget: int = DEFAULT_MCP_SELECTION_TOKEN_BUDGET
+    selection_reranker_enabled: bool = DEFAULT_MCP_SELECTION_RERANKER_ENABLED
+    selection_embedding_enabled: bool = DEFAULT_MCP_SELECTION_EMBEDDING_ENABLED
+    quarantine_strict: bool = DEFAULT_MCP_QUARANTINE_STRICT
+    quarantine_max_bytes: int = DEFAULT_MCP_QUARANTINE_MAX_BYTES
+    reverify_after_s: float = DEFAULT_MCP_REVERIFY_AFTER_S
 
 
 @dataclass(frozen=True, slots=True)
@@ -447,8 +483,40 @@ _SKILLS_KEYS: frozenset[str] = frozenset(
         "evolver_enabled",
     }
 )
-_MCP_KEYS: frozenset[str] = frozenset({"servers"})
-_MCP_SERVER_KEYS: frozenset[str] = frozenset({"name", "command", "args", "url"})
+_MCP_FILESYSTEM_LEVELS: frozenset[str] = frozenset(
+    {"none", "sandbox_only", "read_only", "full"}
+)
+_MCP_SERVER_KEYS: frozenset[str] = frozenset(
+    {
+        "name",
+        "command",
+        "args",
+        "url",
+        "enabled",
+        "allowed_hosts",
+        "filesystem",
+        "network",
+        "process_spawn",
+        "env_read",
+    }
+)
+_MCP_KEYS: frozenset[str] = frozenset(
+    {
+        "servers",
+        "enabled",
+        "max_sessions",
+        "idle_timeout_s",
+        "connect_timeout_s",
+        "call_timeout_s",
+        "max_tools_in_context",
+        "selection_token_budget",
+        "selection_reranker_enabled",
+        "selection_embedding_enabled",
+        "quarantine_strict",
+        "quarantine_max_bytes",
+        "reverify_after_s",
+    }
+)
 _EXCLUSIONS_KEYS: frozenset[str] = frozenset({"patterns"})
 
 
@@ -744,7 +812,36 @@ def _mcp_server_from_dict(data: Mapping[str, Any], path: str) -> MCPServerConfig
         if not url:
             _fail(f"{path}.url", "must not be empty")
 
-    return MCPServerConfig(name=name, command=command, args=args, url=url)
+    enabled = _require_bool(mapping.get("enabled", True), f"{path}.enabled")
+    allowed_hosts: tuple[str, ...] = ()
+    if "allowed_hosts" in mapping:
+        allowed_hosts = _require_string_list(
+            mapping["allowed_hosts"], f"{path}.allowed_hosts"
+        )
+    filesystem = _require_one_of(
+        mapping.get("filesystem", "read_only"),
+        f"{path}.filesystem",
+        _MCP_FILESYSTEM_LEVELS,
+    )
+    network = _require_bool(mapping.get("network", True), f"{path}.network")
+    process_spawn = _require_bool(
+        mapping.get("process_spawn", False), f"{path}.process_spawn"
+    )
+    env_read: tuple[str, ...] = ()
+    if "env_read" in mapping:
+        env_read = _require_string_list(mapping["env_read"], f"{path}.env_read")
+    return MCPServerConfig(
+        name=name,
+        command=command,
+        args=args,
+        url=url,
+        enabled=enabled,
+        allowed_hosts=allowed_hosts,
+        filesystem=filesystem,
+        network=network,
+        process_spawn=process_spawn,
+        env_read=env_read,
+    )
 
 
 def _mcp_from_dict(data: Mapping[str, Any], path: str) -> MCPConfig:
@@ -756,7 +853,78 @@ def _mcp_from_dict(data: Mapping[str, Any], path: str) -> MCPConfig:
         raw = _require_list(mapping["servers"], f"{path}.servers")
         for index, entry in enumerate(raw):
             servers.append(_mcp_server_from_dict(entry, f"{path}.servers[{index}]"))
-    return MCPConfig(servers=tuple(servers))
+    idle_timeout = _require_float(
+        mapping.get("idle_timeout_s", DEFAULT_MCP_IDLE_TIMEOUT_S),
+        f"{path}.idle_timeout_s",
+    )
+    if idle_timeout <= 0:
+        _fail(f"{path}.idle_timeout_s", "must be positive")
+    connect_timeout = _require_float(
+        mapping.get("connect_timeout_s", DEFAULT_MCP_CONNECT_TIMEOUT_S),
+        f"{path}.connect_timeout_s",
+    )
+    if connect_timeout <= 0:
+        _fail(f"{path}.connect_timeout_s", "must be positive")
+    call_timeout = _require_float(
+        mapping.get("call_timeout_s", DEFAULT_MCP_CALL_TIMEOUT_S),
+        f"{path}.call_timeout_s",
+    )
+    if call_timeout <= 0:
+        _fail(f"{path}.call_timeout_s", "must be positive")
+    reverify = _require_float(
+        mapping.get("reverify_after_s", DEFAULT_MCP_REVERIFY_AFTER_S),
+        f"{path}.reverify_after_s",
+    )
+    if reverify < 0:
+        _fail(f"{path}.reverify_after_s", "must be non-negative")
+    quarantine_max_bytes = _require_positive_int(
+        mapping.get("quarantine_max_bytes", DEFAULT_MCP_QUARANTINE_MAX_BYTES),
+        f"{path}.quarantine_max_bytes",
+    )
+    if quarantine_max_bytes < 1024:
+        _fail(f"{path}.quarantine_max_bytes", "must be >= 1024")
+    names = [entry.name for entry in servers]
+    if len(names) != len(set(names)):
+        _fail(f"{path}.servers", "server names must be unique")
+    return MCPConfig(
+        servers=tuple(servers),
+        enabled=_require_bool(
+            mapping.get("enabled", DEFAULT_MCP_ENABLED), f"{path}.enabled"
+        ),
+        max_sessions=_require_positive_int(
+            mapping.get("max_sessions", DEFAULT_MCP_MAX_SESSIONS),
+            f"{path}.max_sessions",
+        ),
+        idle_timeout_s=idle_timeout,
+        connect_timeout_s=connect_timeout,
+        call_timeout_s=call_timeout,
+        max_tools_in_context=_require_positive_int(
+            mapping.get("max_tools_in_context", DEFAULT_MCP_MAX_TOOLS_IN_CONTEXT),
+            f"{path}.max_tools_in_context",
+        ),
+        selection_token_budget=_require_positive_int(
+            mapping.get("selection_token_budget", DEFAULT_MCP_SELECTION_TOKEN_BUDGET),
+            f"{path}.selection_token_budget",
+        ),
+        selection_reranker_enabled=_require_bool(
+            mapping.get(
+                "selection_reranker_enabled", DEFAULT_MCP_SELECTION_RERANKER_ENABLED
+            ),
+            f"{path}.selection_reranker_enabled",
+        ),
+        selection_embedding_enabled=_require_bool(
+            mapping.get(
+                "selection_embedding_enabled", DEFAULT_MCP_SELECTION_EMBEDDING_ENABLED
+            ),
+            f"{path}.selection_embedding_enabled",
+        ),
+        quarantine_strict=_require_bool(
+            mapping.get("quarantine_strict", DEFAULT_MCP_QUARANTINE_STRICT),
+            f"{path}.quarantine_strict",
+        ),
+        quarantine_max_bytes=quarantine_max_bytes,
+        reverify_after_s=reverify,
+    )
 
 
 def _exclusions_from_dict(data: Mapping[str, Any], path: str) -> ExclusionsConfig:

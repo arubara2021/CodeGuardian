@@ -21,6 +21,18 @@ __all__ = [
     "DEFAULT_DATABASE",
     "DEFAULT_GRAPH_RETENTION_DAYS",
     "DEFAULT_LOG_LEVEL",
+    "DEFAULT_MCP_CALL_TIMEOUT_S",
+    "DEFAULT_MCP_CONNECT_TIMEOUT_S",
+    "DEFAULT_MCP_ENABLED",
+    "DEFAULT_MCP_IDLE_TIMEOUT_S",
+    "DEFAULT_MCP_MAX_SESSIONS",
+    "DEFAULT_MCP_MAX_TOOLS_IN_CONTEXT",
+    "DEFAULT_MCP_QUARANTINE_MAX_BYTES",
+    "DEFAULT_MCP_QUARANTINE_STRICT",
+    "DEFAULT_MCP_REVERIFY_AFTER_S",
+    "DEFAULT_MCP_SELECTION_EMBEDDING_ENABLED",
+    "DEFAULT_MCP_SELECTION_RERANKER_ENABLED",
+    "DEFAULT_MCP_SELECTION_TOKEN_BUDGET",
     "DEFAULT_MODE",
     "DEFAULT_NETWORK_DURING_DEPS",
     "DEFAULT_SANDBOX_BACKEND",
@@ -112,3 +124,34 @@ DEFAULT_SKILLS_TRIAL_RUNS_BEFORE_ACTIVE: int = 3
 # Retrieval budget. Three thousand tokens is enough for roughly five
 # hydrated skill bodies of average size. The caller may override.
 DEFAULT_SKILLS_RETRIEVAL_TOKEN_BUDGET: int = 3000
+
+# MCP defaults added in Phase 15. Every feature flag defaults to false so
+# an upgrade without a configuration edit reaches no external server.
+DEFAULT_MCP_ENABLED: bool = False
+DEFAULT_MCP_SELECTION_RERANKER_ENABLED: bool = False
+DEFAULT_MCP_SELECTION_EMBEDDING_ENABLED: bool = False
+DEFAULT_MCP_QUARANTINE_STRICT: bool = False
+
+# Session lifecycle. One reused session per server, bounded, evicted when
+# idle. A new session per tool call would spawn a process per call for a
+# stdio server.
+DEFAULT_MCP_MAX_SESSIONS: int = 4
+DEFAULT_MCP_IDLE_TIMEOUT_S: float = 300.0
+DEFAULT_MCP_CONNECT_TIMEOUT_S: float = 10.0
+DEFAULT_MCP_CALL_TIMEOUT_S: float = 60.0
+
+# Selection bounds. Twelve schemas keeps the candidate pool well inside
+# the range where tool-selection accuracy holds up; the token budget
+# bounds the hydrated bodies rather than the candidate count.
+DEFAULT_MCP_MAX_TOOLS_IN_CONTEXT: int = 12
+DEFAULT_MCP_SELECTION_TOKEN_BUDGET: int = 2000
+
+# Quarantine. Every tool result is scanned; the byte ceiling is applied
+# before scanning so a hostile multi-megabyte payload cannot turn the
+# scanner itself into a denial of service.
+DEFAULT_MCP_QUARANTINE_MAX_BYTES: int = 262_144
+
+# Zero disables pre-call re-verification. A positive value re-lists the
+# server when the admission pin is older than this many seconds, closing
+# the rug-pull window at the cost of one extra round-trip per stale call.
+DEFAULT_MCP_REVERIFY_AFTER_S: float = 0.0

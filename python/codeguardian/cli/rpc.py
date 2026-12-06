@@ -1,4 +1,4 @@
-"""Typed JSON-RPC 2.0 wire protocol and extensible 23-method control router.
+"""Typed JSON-RPC 2.0 wire protocol and extensible 24-method control router.
 
 Defines strict request, response, notification, and error envelopes for local
 WebSocket clients (Rust TUI, VS Code extension, and CLI commands), enforces
@@ -407,6 +407,8 @@ class DaemonRuntimeProtocol(Protocol):
 
     async def dispatch_account(self, **kwargs: Any) -> dict[str, Any]: ...
 
+    async def dispatch_mcp(self, **kwargs: Any) -> dict[str, Any]: ...
+
     async def execute_idempotent(
         self,
         *,
@@ -735,7 +737,7 @@ class RpcRouter:
         return fresh
 
     def _register_builtin_methods(self) -> None:
-        """Bind all 23 core daemon control-plane and query RPC methods."""
+        """Bind all 24 core daemon control-plane and query RPC methods."""
         self.register(
             "daemon.ping",
             self._handle_daemon_ping,
@@ -859,6 +861,14 @@ class RpcRouter:
             "account.dispatch",
             self._handle_account_dispatch,
             description="Probe provider credential validity and account balance.",
+        )
+        # Not idempotent at the router: an external tool may side-effect,
+        # so replaying a cached response would be a correctness bug.
+        # Admission is naturally idempotent by content hash.
+        self.register(
+            "mcp.dispatch",
+            self._handle_mcp_dispatch,
+            description="Discover, admit, select, and call external MCP tools.",
         )
 
     async def _handle_daemon_ping(
@@ -1140,3 +1150,10 @@ class RpcRouter:
         ctx: RpcCallContext,
     ) -> dict[str, Any]:
         return await ctx.runtime.dispatch_account(**params)
+
+    async def _handle_mcp_dispatch(
+        self,
+        params: dict[str, Any],
+        ctx: RpcCallContext,
+    ) -> dict[str, Any]:
+        return await ctx.runtime.dispatch_mcp(**params)

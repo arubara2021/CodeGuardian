@@ -1,0 +1,33 @@
+# Default owner for everything in the repository.
+*                               @arubara2021
+
+# Safety-critical paths. A change here alters what the pipeline is allowed
+# to do, what it records, or how it isolates execution, so it gets an
+# explicit owner line rather than relying on the wildcard above.
+/python/codeguardian/core/plugins/permissions.py        @arubara2021
+/python/codeguardian/core/plugins/path_guard.py         @arubara2021
+/python/codeguardian/core/orchestrator/capability_attenuation.py  @arubara2021
+/python/codeguardian/core/skills/security.py            @arubara2021
+/python/codeguardian/core/mcp/egress.py                 @arubara2021
+/python/codeguardian/core/mcp/quarantine.py             @arubara2021
+/python/codeguardian/core/mcp/catalog.py                @arubara2021
+/rust/crates/codeguardian-sandbox/                      @arubara2021
+/rust/crates/codeguardian-audit/                        @arubara2021
+/rust/crates/codeguardian-policy/                       @arubara2021
+
+# Contracts and schemas. A change here is a compatibility decision.
+/schemas/                                               @arubara2021
+/python/codeguardian/interfaces/                        @arubara2021
+
+# Build, release, and CI surface.
+/.github/                                               @arubara2021
+/scripts/                                               @arubara2021
+/justfile                                               @arubara2021
+/pyproject.toml                                         @arubara2021
+/python/pyproject.toml                                  @arubara2021
+/rust/Cargo.toml                                        @arubara2021
+/rust-toolchain.toml                                    @arubara2021
+
+# Build state and order are the build's own record.
+/BUILD_STATE.md                                         @arubara2021
+/BUILD_ORDER.md                                         @arubara2021

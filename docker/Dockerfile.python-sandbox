@@ -1,0 +1,65 @@
+# Python sandbox image for the Docker backend.
+#
+# BUILD IT LOCALLY. rust/crates/codeguardian-sandbox/src/docker.rs never
+# pulls: `create` runs `docker image inspect` and returns ImageUnavailable
+# if the image is absent. A host with Docker but not this image fails.
+#
+#   docker build \
+#     -t codeguardian/python-sandbox:3.12 \
+#     -f docker/Dockerfile.python-sandbox docker/
+#
+# Then name that tag in SandboxSpec::image. The backend keeps no
+# language-to-image map; the caller supplies the tag.
+#
+# CONSTRAINTS THE BACKEND IMPOSES — do not deviate:
+#
+#   docker run --rm --interactive --network none --cap-drop ALL \
+#     --memory Nm --cpus N --pids-limit N \
+#     -v <wd>:<wd> -w <wd> <image> <argv...>
+#
+#   * No ENTRYPOINT and no CMD. The command arrives as argv and the
+#     bridge wraps it in `sh -c`, so /bin/sh MUST exist. Debian's dash
+#     satisfies that.
+#   * No --user flag is passed, so the image's default USER applies.
+#     This image runs as root deliberately: the bind mount is owned by
+#     the host's uid, which varies, and a fixed non-root uid would fail
+#     every write on a host whose uid differs. Isolation here comes from
+#     --cap-drop ALL, --network none, and the resource limits — not from
+#     the in-container uid. docker.rs says so plainly: Docker's isolation
+#     is weaker than Bubblewrap's because the daemon sits outside the
+#     sandbox's trust boundary.
+#   * --network none at run time. Everything the test needs must be
+#     baked here or arrive through the mount.
+#
+# DO NOT COPY run_pytest.py. It lives under sandtest/, which .gitignore
+# excludes, and it arrives through the bind mount. Project dependencies
+# arrive the same way: the deep test runs with
+# PYTHONPATH=.deps:.:$PYTHONPATH, so `.deps` is a mounted directory.
+# This image therefore needs the interpreter and the test framework,
+# not the project's dependency tree.
+
+FROM python:3.12-slim
+
+LABEL org.opencontainers.image.title="CodeGuardian Python sandbox"
+LABEL org.opencontainers.image.description="Offline test execution image for the CodeGuardian Docker sandbox backend"
+LABEL org.opencontainers.image.source="https://github.com/arubara2021/CodeGuardian"
+
+# pytest is the framework the Tester prompt mandates. hypothesis is
+# installed because the project's own property tests use it and a
+# characterization test may import it. Nothing else: every additional
+# package is attack surface inside a container that cannot reach the
+# network to be patched.
+RUN python -m pip install --no-cache-dir \
+    "pytest>=8,<9" \
+    "hypothesis>=6,<7"
+
+# Bytecode written into the mounted clone would pollute the host tree
+# and survive the container's --rm. Unbuffered output makes a long test
+# run's stderr arrive live rather than in one block at exit.
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# No WORKDIR: the backend passes -w <working_dir>, which overrides any
+# value set here. Setting one would be a misleading default.
+# No ENTRYPOINT, no CMD: argv is the command.

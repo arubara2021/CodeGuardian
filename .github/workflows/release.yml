@@ -1,0 +1,120 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  PYTHONUNBUFFERED: "1"
+  # cargo, scripts/cgbuild, and rust-cache must agree on one target
+  # directory. cgbuild defaults to $HOME/.cache/codeguardian-target,
+  # which rust-cache (workspaces: rust) does not cache.
+  CARGO_TARGET_DIR: ${{ github.workspace }}/rust/target
+
+jobs:
+  verify-and-build:
+    name: Verify release readiness and build the platform wheel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Install
+        shell: bash
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install -e "python/[dev]" "maturin>=1.7,<2" ruff pytest-cov
+
+      - name: Build and verify the native extension
+        shell: bash
+        run: |
+          source .venv/bin/activate
+          python scripts/build_pyo3.py
+
+      - name: Verify the tag matches every declared version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          source .venv/bin/activate
+          python - <<'PY'
+          import os, re, sys
+          from pathlib import Path
+          tag = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          sources = {
+              "python/codeguardian/version.py": r'__version__\s*=\s*"([^"]+)"',
+              "pyproject.toml": r'^version\s*=\s*"([^"]+)"',
+              "python/pyproject.toml": r'^version\s*=\s*"([^"]+)"',
+              "rust/Cargo.toml": r'^version\s*=\s*"([^"]+)"',
+          }
+          bad = []
+          for rel, pattern in sources.items():
+              text = Path(rel).read_text(encoding="utf-8")
+              m = re.search(pattern, text, re.MULTILINE)
+              found = m.group(1) if m else None
+              print(f"{rel}: {found}")
+              if found != tag:
+                  bad.append(f"{rel} declares {found!r}, tag is {tag!r}")
+          if bad:
+              print("\n".join(bad), file=sys.stderr)
+              sys.exit(1)
+          print(f"tag {tag} matches every declared version")
+          PY
+
+      - name: Release readiness gate
+        shell: bash
+        run: |
+          source .venv/bin/activate
+          # Check-only. The tag already exists, so --tag is not passed.
+          # release.py refuses a dirty tree, a version drift, a missing
+          # changelog, or a red gate, and runs ruff plus the cross-phase
+          # sweep itself. --full-gate adds the pytest suite.
+          python scripts/release.py --full-gate --json
+
+      - name: Build the platform wheel and prove it installs
+        shell: bash
+        run: |
+          source .venv/bin/activate
+          # Builds maturin's correctly tagged platform wheel, then installs
+          # it into a throwaway venv and imports the extension there. A
+          # wheel that exists is not a wheel that works.
+          python scripts/package.py --json
+
+      - name: Collect the wheel
+        shell: bash
+        run: |
+          mkdir -p dist
+          find "$CARGO_TARGET_DIR/wheels" -name '*.whl' -exec cp {} dist/ \;
+          ls -la dist/
+
+      - name: Upload the wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: platform-wheel
+          path: dist/*.whl
+          retention-days: 30
+
+      # No publish step. Publishing to PyPI needs either a configured
+      # trusted publisher or an API token in repository secrets, and that
+      # is an operator decision. The artifact above is the release
+      # candidate; nothing is uploaded to an index by this workflow.

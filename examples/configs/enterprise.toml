@@ -1,0 +1,96 @@
+# Enterprise configuration: strict admission, long retention, MCP enabled
+# with a bounded tool surface, and a hardened sandbox.
+#
+# Every value here is a deliberate tightening of a default. The comments
+# say what each one buys.
+
+[general]
+mode = "legacy"
+# Pin the backend rather than "auto". An explicit choice fails loudly when
+# it is unavailable; "auto" silently falls back to a weaker isolation.
+sandbox_backend = "bubblewrap"
+log_level = "warning"
+
+[storage]
+database = "~/.codeguardian/codeguardian.db"
+artifacts_retention_days = 90
+graph_retention_days = 180
+# Zero means keep forever. A compliance artifact is not rotated.
+audit_retention_days = 0
+
+[sandbox]
+memory_limit_mb = 4096
+cpu_limit_cores = 4
+process_limit = 128
+# Dependency installation is the only phase that needs the network. Test
+# execution runs with it disabled.
+network_during_deps = true
+
+[skills]
+# Strict admission promotes scanner warnings to blocks. Benign bodies that
+# trip long_line or external_url are refused; that is the intended trade.
+admission_strict = true
+graph_enabled = true
+ppr_enabled = true
+ppr_hops = 1
+ppr_timeout_ms = 50
+reranker_enabled = true
+reranker_timeout_ms = 120
+negative_store_enabled = true
+evolver_enabled = false
+max_active_skills = 200
+dedupe_threshold = 0.92
+retire_threshold = 0.3
+retire_after_runs = 20
+trial_runs_before_active = 5
+retrieval_token_budget = 3000
+recon_blast_filter_enabled = true
+
+[mcp]
+enabled = true
+max_sessions = 4
+idle_timeout_s = 300.0
+connect_timeout_s = 10.0
+call_timeout_s = 60.0
+# The cap is the point: tool-selection accuracy collapses as the candidate
+# pool grows. Twelve keeps the offered set well inside the reliable range.
+max_tools_in_context = 12
+selection_token_budget = 2000
+selection_reranker_enabled = true
+selection_embedding_enabled = false
+quarantine_strict = true
+quarantine_max_bytes = 262144
+# Re-verify a tool's admission pin when it is older than this many seconds.
+# Closes the rug-pull window at the cost of one extra round-trip per stale
+# call. Zero disables it.
+reverify_after_s = 300.0
+
+[[mcp.servers]]
+name = "docs"
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-filesystem", "/srv/docs"]
+enabled = true
+filesystem = "read_only"
+network = false
+process_spawn = false
+
+[[mcp.servers]]
+name = "internal-api"
+url = "https://mcp.internal.example.com/mcp"
+enabled = true
+allowed_hosts = ["mcp.internal.example.com"]
+filesystem = "none"
+network = true
+process_spawn = false
+
+[exclusions]
+patterns = [
+  "**/node_modules/**",
+  "**/.venv/**",
+  "**/vendor/**",
+  "**/dist/**",
+  "**/build/**",
+  "**/target/**",
+  "**/*.min.js",
+  "**/secrets/**",
+]

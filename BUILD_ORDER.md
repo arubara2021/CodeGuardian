@@ -1083,6 +1083,21 @@ escalations, the working-tree regression incident, and the deferred register.
 
 ## 21. Phase 16 — Full Assembly
 
+**Phase 16 status: COMPLETE, GATE NOT MET (2026-12-08).** Blocks B-076
+through B-079 landed 53 files: a build subsystem that delegates freshness
+to cargo and verifies the artifact, a cross-phase section registry covering
+all 17 boundaries, keyless fixtures, and the Phase 0 configuration tail.
+Test boundary 2060 passed / 14 skipped / 8 xfailed / 5 xpassed;
+`cli_gate.sh` 13/0; `integration_phase.py` 17/17.
+
+**Section 21's gate is not satisfied.** The pipeline reaches `blast` and
+seals a hash-valid audit chain, but the analyst slot cannot read
+`prompts/_base/v1.0.0.md` under `build_default_daemon`'s permission scope,
+so no diff is produced through the daemon path. Recorded as G-35 with the
+verbatim error in `BUILD_STATE.md`. The engine's own diff production is
+proven by `sandtest/`; the daemon path is not.
+
+
 ### Block B-076 — Entry Point and Scripts
 
 | File | Purpose |

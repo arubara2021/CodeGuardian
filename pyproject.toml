@@ -76,6 +76,10 @@ asyncio_default_fixture_loop_scope = "function"
 "python/codeguardian/core/prompts/eval_harness.py" = ["BLE001"]
 "python/codeguardian/plugins_bundled/**/*.py" = ["BLE001", "S110", "S112", "RUF012", "PIE810"]
 "scripts/preflight.py" = ["BLE001"]
+# Fault barrier, same class as preflight.py: one broken section must be
+# recorded as a failure, never terminate the sweep. BLE001 IS enabled;
+# this ignore is load-bearing, not precautionary.
+"scripts/cgcheck/runner.py" = ["BLE001"]
 "tests/integration/test_dynamic_grammar_loading.py" = ["BLE001", "S110", "PERF402"]
 "tests/integration/test_plugin_loading.py" = ["RUF012"]
 

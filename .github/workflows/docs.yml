@@ -1,0 +1,65 @@
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "python/codeguardian/**"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "python/codeguardian/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: mkdocs build --strict
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install documentation dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          # mkdocs.yml declares the mkdocstrings plugin with a Python
+          # handler. Installing only mkdocs and mkdocs-material makes
+          # --strict fail on the missing plugin; that was the state of
+          # `just install-docs` from Phase 0 until it was corrected.
+          python -m pip install mkdocs mkdocs-material "mkdocstrings[python]"
+          # The Python handler resolves `::: codeguardian...` references
+          # against the importable package. --no-deps keeps this job fast:
+          # griffe reads source statically, so the runtime dependency tree
+          # and the compiled extension are not needed to build the site.
+          python -m pip install -e python/ --no-deps
+
+      - name: Build the site strictly
+        shell: bash
+        run: mkdocs build --strict
+
+      - name: Upload the built site
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: site/
+          retention-days: 14
+
+      # Publishing to GitHub Pages is deliberately not wired. It needs
+      # `pages: write` + `id-token: write` and Pages enabled in repository
+      # settings — an operator decision, not a default. The artifact above
+      # is the reviewable output until that decision is made.

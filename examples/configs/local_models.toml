@@ -1,0 +1,62 @@
+# Local / self-hosted model configuration.
+#
+# READ THIS BEFORE USING IT. Two things stand between this file and a
+# working run, and neither is a bug in the file.
+#
+# 1. registry.json declares no `local` provider.
+#    python/codeguardian/core/providers/registry.json declares groq,
+#    anthropic, openai, and deepseek. The config schema accepts `local`
+#    (VALID_PROVIDER_NAMES includes it), so this file VALIDATES, but
+#    ModelRegistry.discover("local") raises PROVIDER_UNAVAILABLE because
+#    the registry has no entry for it. To use a local endpoint you must
+#    add a provider entry to the registry with adapter
+#    "openai_compatible" and api_key_source "none", or point one of the
+#    existing providers at your base_url.
+#
+# 2. Role constraints still apply.
+#    `writer` requires min_tier = "frontier" and the "coding" capability.
+#    The three verifier roles require different_family_from = "writer".
+#    A model absent from metadata.json gets conservative defaults:
+#    tier "mid", family = provider name, no capabilities. So a local
+#    model with no metadata entry cannot satisfy `writer`, and every
+#    verifier would share its family. Add metadata entries with tier,
+#    family, and capabilities before expecting the roles to resolve.
+#
+# In short: this file is a starting shape, not a working local setup.
+
+[general]
+mode = "legacy"
+sandbox_backend = "auto"
+log_level = "info"
+
+[providers.local]
+# base_url alone satisfies the schema's "at least one of api_key_source
+# or base_url" rule. Note that VALID_API_KEY_SOURCES is {keychain, env}
+# only — "none" is accepted by the registry but NOT by config validation.
+base_url = "http://127.0.0.1:11434/v1"
+
+[models.analyst]
+provider = "local"
+model = "qwen2.5-coder:14b"
+
+[models.tester]
+provider = "local"
+model = "qwen2.5-coder:14b"
+
+[models.writer]
+provider = "local"
+model = "qwen2.5-coder:32b"
+
+# A verifier must come from a different family than the writer. With one
+# local provider and no metadata, every model's family is "local" and
+# this constraint cannot be satisfied. Name a genuinely different family
+# here, or add metadata that distinguishes them.
+[models.correctness_verifier]
+provider = "local"
+model = "llama3.1:70b"
+
+[sandbox]
+memory_limit_mb = 2048
+cpu_limit_cores = 4
+process_limit = 256
+network_during_deps = true

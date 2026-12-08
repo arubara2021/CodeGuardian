@@ -1,0 +1,28 @@
+# Minimal CodeGuardian configuration.
+#
+# Every field here is optional. An absent config.toml produces exactly
+# these values, so this file is documentation of the defaults rather than
+# a change to them. Copy it to ~/.codeguardian/config.toml and edit.
+#
+# Validate with: cg config show
+
+[general]
+mode = "legacy"            # legacy | greenfield
+sandbox_backend = "auto"   # auto | bubblewrap | seatbelt | firecracker | docker
+log_level = "info"         # debug | info | warning | error
+
+[storage]
+database = "~/.codeguardian/codeguardian.db"
+artifacts_retention_days = 30
+graph_retention_days = 90
+# Zero means keep forever. An audit log is a compliance artifact; deleting
+# it on a schedule defeats the purpose of a hash chain.
+audit_retention_days = 0
+
+[sandbox]
+memory_limit_mb = 1024
+cpu_limit_cores = 2
+process_limit = 256
+# Network is permitted while installing dependencies and disabled during
+# test execution. The Docker backend runs with --network none regardless.
+network_during_deps = true

@@ -1,8 +1,8 @@
 site_name: CodeGuardian
 site_description: Safety-first refactoring agent with structural understanding and independent verification.
 site_url: https://codeguardian.dev/
-repo_url: https://github.com/codeguardian/codeguardian
-repo_name: codeguardian/codeguardian
+repo_url: https://github.com/arubara2021/CodeGuardian
+repo_name: arubara2021/CodeGuardian
 edit_uri: edit/main/docs/
 copyright: Copyright &copy; CodeGuardian Contributors
 
@@ -91,6 +91,6 @@ nav:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/codeguardian/codeguardian
+      link: https://github.com/arubara2021/CodeGuardian
 
 strict: true

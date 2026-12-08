@@ -68,5 +68,11 @@ Desktop.ini
 # Documentation build output.
 site/
 
+# Benchmark baselines are machine-specific. scripts/benchmark.py stores a
+# hardware fingerprint with each baseline and refuses comparison across
+# fingerprints, so each machine records its own. benchmarks/baselines/.gitkeep
+# stays tracked so the directory exists on a fresh checkout.
+benchmarks/baselines/*.json
+
 # Logs.
 *.log

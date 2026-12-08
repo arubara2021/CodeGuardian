@@ -1,0 +1,89 @@
+# Multi-provider configuration.
+#
+# A REAL SCHEMA ASYMMETRY, documented rather than worked around silently:
+#
+#   [providers.<name>]  rejects unknown names. VALID_PROVIDER_NAMES is
+#                       {anthropic, openai, deepseek, local}. There is
+#                       NO groq, even though registry.json declares it.
+#                       Writing [providers.groq] fails CONFIG_INVALID.
+#
+#   [models.<role>]     accepts ANY non-empty provider string.
+#                       _model_role_from_dict does not check the name
+#                       against VALID_PROVIDER_NAMES. So
+#                       [models.writer] provider = "groq" VALIDATES.
+#
+# This file therefore configures credentials for the three providers the
+# providers block accepts, and routes roles to groq through the models
+# block, which is the only way to name groq in a config today. The
+# asymmetry is a schema inconsistency worth fixing, not a feature.
+#
+# Keys are never written here. `cg config set-key <provider>` stores them
+# in the OS keychain; GROQ_API_KEY is read from the environment because
+# registry.json declares api_key_source "env" for groq.
+
+[general]
+mode = "legacy"
+sandbox_backend = "auto"
+log_level = "info"
+
+[providers.anthropic]
+api_key_source = "keychain"
+
+[providers.openai]
+api_key_source = "keychain"
+
+[providers.deepseek]
+api_key_source = "keychain"
+
+# The writer requires min_tier "frontier" and the "coding" capability.
+[models.writer]
+provider = "groq"
+model = "openai/gpt-oss-120b"
+
+[models.analyst]
+provider = "groq"
+model = "openai/gpt-oss-120b"
+
+[models.tester]
+provider = "groq"
+model = "qwen/qwen3.8-27b"
+
+# Every verifier must resolve to a family different from the writer's.
+# The writer above resolves to the openai family, so these name qwen.
+[models.correctness_verifier]
+provider = "groq"
+model = "qwen/qwen3.8-27b"
+
+[models.security_verifier]
+provider = "groq"
+model = "qwen/qwen3.8-27b"
+
+[models.contract_verifier]
+provider = "groq"
+model = "qwen/qwen3.8-27b"
+
+[models.skill_curator]
+provider = "groq"
+model = "openai/gpt-oss-20b"
+
+[storage]
+database = "~/.codeguardian/codeguardian.db"
+artifacts_retention_days = 30
+graph_retention_days = 90
+audit_retention_days = 0
+
+[sandbox]
+memory_limit_mb = 2048
+cpu_limit_cores = 4
+process_limit = 512
+network_during_deps = true
+
+[skills]
+# Every flag defaults to false. Turning one on is an explicit decision.
+graph_enabled = true
+reranker_enabled = true
+negative_store_enabled = true
+retrieval_token_budget = 3000
+
+[exclusions]
+patterns = ["**/node_modules/**", "**/.venv/**", "**/dist/**", "**/target/**"]

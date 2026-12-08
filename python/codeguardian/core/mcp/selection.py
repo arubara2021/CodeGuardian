@@ -36,6 +36,7 @@ import json
 import math
 import re
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -144,11 +145,13 @@ class ToolSelector:
         policy: SelectionPolicy | None = None,
         reranker: Any | None = None,
         embedder: Any | None = None,
+        health: Callable[[str], Any] | None = None,
     ) -> None:
         self._catalog = catalog
         self._policy = policy or SelectionPolicy()
         self._reranker = reranker
         self._embedder = embedder
+        self._health = health
         self._vectors: OrderedDict[tuple[str, str], tuple[float, ...]] = OrderedDict()
 
     @property
@@ -169,17 +172,25 @@ class ToolSelector:
         caller can distinguish an empty catalog from an empty query from
         a threshold that matched nothing.
         """
-        cap = min(limit or self._policy.max_tools, self._policy.max_tools)
+        # `limit or default` treated 0 as falsy, so limit=0 fell through
+        # to the policy cap and the limit_zero stage was unreachable.
+        requested = self._policy.max_tools if limit is None else limit
+        cap = min(requested, self._policy.max_tools)
         if cap < 1:
             return RetrievalBundle(stages_run=("limit_zero",))
         entries = self._catalog.list_admitted(server)
         if not entries:
             return RetrievalBundle(stages_run=("catalog_empty",))
+        entries, degraded = self._exclude_degraded(entries)
+        if not entries:
+            return RetrievalBundle(stages_run=("all_servers_degraded",))
         query_tokens = _tokens(query)
         if not query_tokens:
             return RetrievalBundle(stages_run=("query_empty",))
 
         stages: list[str] = ["seed_lexical"]
+        if degraded:
+            stages.append("degraded_skipped")
         fallback = False
         name_tokens = {
             entry.identity.qualified: _tokens(
@@ -255,6 +266,42 @@ class ToolSelector:
             stages_run=(*stages, "hydrate"),
             fallback_used=fallback,
         )
+
+    def _exclude_degraded(
+        self, entries: tuple[CatalogEntry, ...]
+    ) -> tuple[tuple[CatalogEntry, ...], tuple[str, ...]]:
+        """Drop tools whose server the pool has classified as degraded.
+
+        Selection is advisory; the session pool remains the enforcement
+        point. A server in transient ``backoff`` is kept — it will recover,
+        and hiding its tools during a brief blip would be worse than
+        offering them. Only a persistent ``degraded`` classification is
+        excluded.
+
+        A health lookup that raises is treated as unknown and the server
+        is kept. Excluding admitted tools because a health check failed
+        would turn a diagnostic problem into a capability loss, and the
+        pool still refuses the call if the server really is unreachable.
+        """
+        if self._health is None:
+            return entries, ()
+        verdicts: dict[str, bool] = {}
+        degraded: list[str] = []
+        kept: list[CatalogEntry] = []
+        for entry in entries:
+            name = entry.identity.server
+            if name not in verdicts:
+                try:
+                    report = self._health(name)
+                    state = str(getattr(report, "state", ""))
+                except (CodeGuardianError, RuntimeError, ValueError, TypeError):
+                    state = ""
+                verdicts[name] = state == "degraded"
+                if verdicts[name]:
+                    degraded.append(name)
+            if not verdicts[name]:
+                kept.append(entry)
+        return tuple(kept), tuple(sorted(degraded))
 
     async def _rerank(
         self, query: str, items: tuple[RetrievalItem, ...]

@@ -12,6 +12,11 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   PYTHONUNBUFFERED: "1"
+  # cargo, scripts/cgbuild, and Swatinem/rust-cache must agree on one target
+  # directory. cgbuild defaults to $HOME/.cache/codeguardian-target, which
+  # rust-cache (workspaces: rust) does not cache — every run would be a cold
+  # workspace compile. Pinning it here keeps the cache effective.
+  CARGO_TARGET_DIR: ${{ github.workspace }}/rust/target
 
 jobs:
   rust:
@@ -30,10 +35,10 @@ jobs:
       - name: Clippy
         run: cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
       - name: Test
-        run: cargo test --manifest-path rust/Cargo.toml --workspace
+        run: cargo test --manifest-path rust/Cargo.toml --workspace --locked
 
   python:
-    name: Python (lint, test)
+    name: Python (lint, test, gate)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,14 +49,42 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-      - name: Install, build native extension, lint, test
+      - name: Install
         shell: bash
         run: |
           python -m venv .venv
           source .venv/bin/activate
           python -m pip install --upgrade pip
           python -m pip install -e "python/[dev]" "maturin>=1.7,<2" ruff pytest-cov
-          maturin develop --release
+      - name: Build and verify the native extension
+        shell: bash
+        run: |
+          source .venv/bin/activate
+          # Not `maturin develop`: that installs the wheel and replaces the
+          # editable install. This builds the wheel, extracts the .so, verifies
+          # it loads and exports the expected symbols, and places it.
+          python scripts/build_pyo3.py
+      - name: Lint
+        shell: bash
+        run: |
+          source .venv/bin/activate
           ruff check python/ tests/ scripts/
           ruff format --check python/ tests/ scripts/
-          pytest tests/unit/ tests/contracts/ tests/integration/ -q
+      - name: Validate schemas
+        shell: bash
+        run: |
+          source .venv/bin/activate
+          python scripts/validate_schemas.py
+      - name: Unit, contract, integration, and end-to-end tests
+        shell: bash
+        run: |
+          source .venv/bin/activate
+          # tests/e2e/ was omitted until Phase 16, so the full-pipeline gate
+          # never ran in CI. The four skips in test_blast_radius.py are honest:
+          # they need a psf/requests clone this workflow does not fetch.
+          pytest tests/unit/ tests/contracts/ tests/integration/ tests/e2e/ -q
+      - name: Cross-phase public-API sweep
+        shell: bash
+        run: |
+          source .venv/bin/activate
+          python scripts/integration_phase.py

@@ -1,0 +1,87 @@
+name: Security audit
+
+on:
+  schedule:
+    # Mondays 06:00 UTC. Scheduled, not per-push: an advisory database
+    # changes on its own cadence, so a per-push audit re-reports the same
+    # unrelated advisory on every commit and trains people to ignore it.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: security-audit
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_TARGET_DIR: ${{ github.workspace }}/rust/target
+
+jobs:
+  audit:
+    name: cargo audit + pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Install audit tooling
+        shell: bash
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install pip-audit
+          python -m pip install -e "python/[dev]"
+          cargo install cargo-audit --locked
+
+      - name: Rust advisory audit
+        id: cargo_audit
+        continue-on-error: true
+        shell: bash
+        run: |
+          cargo audit --file rust/Cargo.lock
+
+      - name: Python advisory audit
+        id: pip_audit
+        continue-on-error: true
+        shell: bash
+        run: |
+          source .venv/bin/activate
+          # No requirements.txt exists; auditing the installed environment
+          # covers the resolved dependency tree the package actually uses.
+          pip-audit --progress-spinner off
+
+      - name: Report
+        shell: bash
+        run: |
+          echo "cargo audit: ${{ steps.cargo_audit.outcome }}"
+          echo "pip-audit:   ${{ steps.pip_audit.outcome }}"
+          {
+            echo "## Security audit"
+            echo ""
+            echo "| Ecosystem | Outcome |"
+            echo "|---|---|"
+            echo "| cargo (rust/Cargo.lock) | ${{ steps.cargo_audit.outcome }} |"
+            echo "| pip (installed env)     | ${{ steps.pip_audit.outcome }} |"
+            echo ""
+            echo "Dependabot opens its own pull requests for outdated"
+            echo "dependencies. Triage of those PRs is a human decision and"
+            echo "is not automated here."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail when either audit found an advisory
+        if: steps.cargo_audit.outcome != 'success' || steps.pip_audit.outcome != 'success'
+        shell: bash
+        run: |
+          echo "One or more audits reported findings. Both ran; see the"
+          echo "individual step logs and the job summary."
+          exit 1

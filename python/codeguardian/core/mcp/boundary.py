@@ -294,6 +294,18 @@ async def run_server(
             binds, naming every method tried so the gap is diagnosable
             from the error alone.
     """
+    # The installed SDK takes the listen address as keyword arguments on
+    # run_streamable_http_async / run_sse_async, not on the constructor and
+    # not on `settings` — its Settings model carries auth, debug, log_level
+    # and duplicate-warning flags only. Passing {} here bound the SDK's own
+    # 127.0.0.1:8000 regardless of what the operator configured.
+    #
+    # port=0 means "use the SDK default" in MCPServerConfig, so it is omitted
+    # rather than forwarded: binding port 0 would ask the OS for an ephemeral
+    # port the operator cannot discover.
+    http_kwargs: dict[str, Any] = {"host": host}
+    if port:
+        http_kwargs["port"] = port
     if transport == "stdio":
         candidates: tuple[tuple[str, dict[str, Any]], ...] = (
             ("run_stdio_async", {}),
@@ -302,7 +314,8 @@ async def run_server(
         )
     else:
         candidates = (
-            ("run_streamable_http_async", {}),
+            ("run_streamable_http_async", http_kwargs),
+            ("run_sse_async", http_kwargs),
             ("run_async", {"transport": "streamable-http", "host": host, "port": port}),
             ("run_async", {"transport": "streamable-http"}),
             ("run", {"transport": "streamable-http"}),

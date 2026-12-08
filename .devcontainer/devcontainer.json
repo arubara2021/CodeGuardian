@@ -1,0 +1,63 @@
+{
+  "name": "CodeGuardian",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {
+      "moby": true
+    }
+  },
+  "containerEnv": {
+    "CARGO_TARGET_DIR": "${containerWorkspaceFolder}/rust/target",
+    "CARGO_TERM_COLOR": "always",
+    "PYTHONUNBUFFERED": "1"
+  },
+  "remoteEnv": {
+    "PATH": "${containerWorkspaceFolder}/.venv/bin:${containerEnv:PATH}"
+  },
+  "onCreateCommand": "python3.12 --version && rustup --version && just --version",
+  "postCreateCommand": "python3.12 -m venv .venv && . .venv/bin/activate && just install && just install-docs",
+  "postStartCommand": "just --list",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "rust-lang.rust-analyzer",
+        "charliermarsh.ruff",
+        "ms-python.python",
+        "tamasfe.even-better-toml",
+        "skellock.just"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python",
+        "python.testing.pytestEnabled": true,
+        "python.testing.pytestArgs": [
+          "tests"
+        ],
+        "[python]": {
+          "editor.defaultFormatter": "charliermarsh.ruff",
+          "editor.formatOnSave": true
+        },
+        "rust-analyzer.cargo.extraEnv": {
+          "CARGO_TARGET_DIR": "${containerWorkspaceFolder}/rust/target"
+        },
+        "rust-analyzer.linkedProjects": [
+          "rust/Cargo.toml"
+        ],
+        "files.watcherExclude": {
+          "**/rust/target/**": true,
+          "**/.venv/**": true,
+          "**/sandtest/**": true
+        }
+      }
+    }
+  },
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "8gb",
+    "storage": "32gb"
+  },
+  "remoteUser": "vscode"
+}

@@ -96,6 +96,30 @@ class MigrationRunner:
         """The directory the runner reads migrations from."""
         return self._migrations_dir
 
+    def pending(self) -> tuple[str, ...]:
+        """Return the versions ``run`` would apply, in the order it applies them.
+
+        Read-only. Uses the same ordering and the same recorded-version
+        check as ``run``, so a caller can report what is outstanding
+        without reaching into this object's private store or duplicating
+        its lexicographic ordering.
+
+        Raises:
+            CodeGuardianError: ``STORAGE_MIGRATION_FAILED`` when the
+                migrations directory does not exist, matching ``run``.
+        """
+        if not self._migrations_dir.exists():
+            raise CodeGuardianError(
+                ErrorCode.STORAGE_MIGRATION_FAILED,
+                f"Migrations directory does not exist: {self._migrations_dir}",
+                details={"path": str(self._migrations_dir)},
+            )
+        return tuple(
+            path.stem
+            for path in sorted(self._migrations_dir.glob("*.sql"))
+            if not self._store.is_migration_applied(path.stem)
+        )
+
     def run(self) -> MigrationResult:
         """Apply every migration not yet recorded.
 

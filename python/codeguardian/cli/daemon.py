@@ -2085,6 +2085,11 @@ class DaemonServer:
                 mcp = load_config().mcp
                 selector = ToolSelector(
                     self._mcp_catalog(),
+                    health=(
+                        self._mcp_client.pool.health
+                        if self._mcp_client is not None
+                        else None
+                    ),
                     policy=SelectionPolicy(
                         max_tools=mcp.max_tools_in_context,
                         token_budget=mcp.selection_token_budget,

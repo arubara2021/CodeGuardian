@@ -487,7 +487,12 @@ class RuntimeWiring:
                     else self._default_agent_permissions
                 )
                 clone_root = getattr(context, "clone_root", None)
-                trusted_read_paths = self._build_trusted_read_paths(slot, context)
+                from codeguardian.core.prompts.versioning import prompts_root
+
+                trusted_read_paths = (
+                    *self._build_trusted_read_paths(slot, context),
+                    prompts_root(),
+                )
 
                 with attenuated_dispatch(
                     agent_name=agent_spec.name,

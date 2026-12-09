@@ -530,7 +530,7 @@ class TestNewAgentRegistration:
                 AgentSpec(
                     name="project_test_writer",
                     agent=new_stub,
-                    capability_tags=frozenset({"llm", "coding", "test-suite-producer"}),
+                    capability_tags=frozenset({"deterministic", "test-suite-runner"}),
                 )
             )
 

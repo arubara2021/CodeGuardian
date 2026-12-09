@@ -462,3 +462,39 @@ class TestGenerateMutations:
         mutations = generate_mutations(source, "f")
         for mutation in mutations:
             ast.parse(mutation.mutated_source)
+
+
+class TestRunnerArgv:
+    """Prove that `runner_argv` overrides the legacy `run_tests_runner` string."""
+
+    async def test_runner_argv_overrides_default(self, workspace, registry) -> None:
+        provider = FakeProvider([_VALID_TEST])
+        executor = FakeExecutableSandbox()
+        executor.queue_result(exit_code=0, stdout="1 passed")
+        inp = replace(
+            _make_input(workspace, registry, provider),
+            sandbox_executor=executor,
+            runner_argv=("python3", "-m", "pytest"),
+        )
+        root, cpg = workspace
+        with cpg_available(cpg, root):
+            result = await TesterAgent().run(inp)
+        assert result.is_valid is True
+        assert len(executor.calls) == 1
+        assert executor.calls[0][:3] == ["python3", "-m", "pytest"]
+
+    async def test_runner_argv_none_uses_legacy_default(
+        self, workspace, registry
+    ) -> None:
+        provider = FakeProvider([_VALID_TEST])
+        executor = FakeExecutableSandbox()
+        executor.queue_result(exit_code=0, stdout="1 passed")
+        inp = replace(
+            _make_input(workspace, registry, provider),
+            sandbox_executor=executor,
+        )
+        root, cpg = workspace
+        with cpg_available(cpg, root):
+            result = await TesterAgent().run(inp)
+        assert result.is_valid is True
+        assert executor.calls[0][:2] == ["python3", "run_pytest.py"]

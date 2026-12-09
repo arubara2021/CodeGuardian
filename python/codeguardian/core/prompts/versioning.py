@@ -35,6 +35,7 @@ from codeguardian.core.errors import CodeGuardianError, ErrorCode
 __all__ = [
     "PromptBundle",
     "load_prompt",
+    "prompts_root",
     "set_prompts_root",
 ]
 
@@ -129,6 +130,18 @@ def _resolve_root(prompts_root: Path | None) -> Path:
     if _PROMPTS_ROOT_OVERRIDE is not None:
         return _PROMPTS_ROOT_OVERRIDE
     return _DEFAULT_PROMPTS_ROOT
+
+
+def prompts_root() -> Path:
+    """Return the directory prompt files are loaded from.
+
+    Honours the module-level override set by ``set_prompts_root``. The
+    orchestrator needs this to declare the prompts tree as a trusted read
+    root: an agent cannot render its own prompt if the sandbox scope
+    denies the read, and the prompts tree is CodeGuardian's shipped
+    content, not repository content.
+    """
+    return _resolve_root(None)
 
 
 def _validate_role(role: str) -> None:

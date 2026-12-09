@@ -78,6 +78,7 @@ class TesterInput:
     old_code_failure: str = ""
     sandbox_executor: SandboxExecutor | None = None
     run_tests_runner: str = "run_pytest.py"
+    runner_argv: tuple[str, ...] | None = None
     enable_mutation_gate: bool = False
     enable_coverage: bool = False
 
@@ -203,12 +204,24 @@ class TesterAgent:
 
         skeleton = await _call_tool(input, "code-skeleton", {"path": input.target_path})
 
+        # The tester prompt has no {{function_body}} slot, and the runtime
+        # issues a single-turn completion with no tool-calling loop, so the
+        # model cannot fetch the body itself. The agent already retrieved it
+        # above; carry it under the skeleton variable so the model can see
+        # the branches it is asked to characterize.
         base_vars = {
             "target_symbol": input.target_symbol,
             "target_path": input.target_path,
             "language": input.language,
             "directive": input.spec.directive,
-            "skeleton": skeleton,
+            # The tester prompt has no {{function_body}} slot and the runtime
+            # issues a single-turn completion with no tool-calling loop, so the
+            # model cannot fetch the body itself. The agent already retrieved it
+            # above; carry it here so the model can see the branches it is asked
+            # to characterize.
+            "skeleton": (
+                f"{skeleton}\n\nFunction body of {input.target_symbol}:\n{body}"
+            ),
             "blast_report": json.dumps(input.blast.to_artifact(), indent=2),
         }
 
@@ -347,11 +360,16 @@ async def _call_model(
             input.provider,
             prompt_result.rendered,
             input.model,
-            ModelOptions(),
+            # gpt-oss and other reasoning models spend tokens thinking before
+            # emitting text. The 4096 default was exhausted by reasoning alone
+            # (13k chars, finish_reason="length"), leaving no visible output.
+            # metadata declares max_output_tokens 32768 for these models.
+            ModelOptions(max_tokens=16384),
             "tester",
         )
     except CodeGuardianError as exc:
         if exc.code in (
+            ErrorCode.MODEL_CONTEXT_EXCEEDED,
             ErrorCode.MODEL_RATE_LIMITED,
             ErrorCode.MODEL_UNAVAILABLE,
             ErrorCode.PROVIDER_UNAVAILABLE,
@@ -543,10 +561,15 @@ def _run_tests_in_sandbox(
     if executor is None or not hasattr(executor, "write_file"):
         return True, None
 
+    runner = (
+        input.runner_argv
+        if input.runner_argv is not None
+        else ("python3", input.run_tests_runner)
+    )
     try:
         executor.write_file(filename, test_content)
         outcome = executor.run(
-            ["python3", input.run_tests_runner, filename, "-v", "--tb=short"],
+            [*runner, filename, "-v", "--tb=short"],
             timeout_s=180.0,
         )
     except Exception:

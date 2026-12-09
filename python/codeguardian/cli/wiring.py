@@ -29,7 +29,7 @@ from dataclasses import asdict, dataclass, field, is_dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Literal
 
 from codeguardian.cli.rpc import RpcRouter
 from codeguardian.core.agents import (
@@ -56,6 +56,10 @@ from codeguardian.core.agents.blast import (
 )
 from codeguardian.core.agents.contract_verifier import ContractVerifierInput
 from codeguardian.core.agents.correctness_verifier import CorrectnessVerifierInput
+from codeguardian.core.agents.project_test_suite import (
+    ProjectTestSuiteAgent,
+    ProjectTestSuiteInput,
+)
 from codeguardian.core.agents.recon import ReconInput, ReconResult
 from codeguardian.core.agents.security_verifier import SecurityVerifierInput
 from codeguardian.core.agents.skill_curator import SkillCuratorInput
@@ -130,7 +134,6 @@ _LLM_SLOTS = frozenset(
         "verifier_security",
         "verifier_contract",
         "skill_curator",
-        "project_test_suite",
     }
 )
 _KEYCHAIN_PROVIDERS = ("anthropic", "openai", "deepseek")
@@ -264,6 +267,7 @@ class SlotInputFactory:
             "verifier_security": self._verifier,
             "verifier_contract": self._verifier,
             "skill_curator": self._curator,
+            "project_test_suite": self._project_test_suite,
         }
         builder = builders.get(slot_name)
         if builder is None:
@@ -371,7 +375,25 @@ class SlotInputFactory:
         return state.provider
 
     def _require_model_key(self) -> None:
-        """Fail with an auth error before any LLM slot when no key is configured."""
+        """Fail with an auth error before any LLM slot when no key is configured.
+
+        A configured local provider needs no key: its registry entry declares
+        api_key_source "none". Checking only the cloud env vars and the
+        keychain would refuse every LLM slot on a machine running a local
+        model, which is a supported configuration, not a missing credential.
+        """
+        providers = getattr(self._config, "providers", None)
+        local = getattr(providers, "local", None)
+        if local is None and isinstance(providers, Mapping):
+            local = providers.get("local")
+        # A typed ProvidersConfig is not a mapping, so `in` raises
+        # TypeError. Read the attribute, and require an endpoint or an
+        # explicit key source before treating local as configured —
+        # an always-present default object must not disable this gate.
+        if local is not None and (
+            getattr(local, "base_url", None) or getattr(local, "api_key_source", None)
+        ):
+            return
         for env_name in _PROVIDER_KEY_ENVS:
             if os.environ.get(env_name, "").strip():
                 return
@@ -481,10 +503,30 @@ class SlotInputFactory:
             clone_root=state.clone or context.clone_root,
         )
 
+    def _ensure_sandbox(self, state: _RunState, clone: Path) -> None:
+        """Open a run-scoped sandbox if one is not already open.
+
+        Raises CodeGuardianError when the sandbox cannot be created.
+        The tester calls this inside try/except and proceeds without a
+        sandbox on failure; the writer calls it directly and lets the
+        error propagate, because the writer needs the sandbox to verify
+        its candidate.
+        """
+        if state.sandbox is None:
+            state.sandbox = state.stack.enter_context(open_sandbox(clone, self._config))
+
     def _tester(self, slot: str, context: LoopContext) -> TesterInput:
         state = self._state(context.run_id)
         analyst = self._require(context, "analyst")
         blast = self._require(context, "blast")
+        clone = state.clone or context.clone_root
+        # Best-effort sandbox: a failure to create one does not fail the
+        # phase. The tester's in-sandbox self-check is optional — its
+        # test file is still produced and fed to the writer, and
+        # sandbox_verify re-runs it against the spliced candidate with a
+        # sandbox the writer opens unconditionally.
+        with contextlib.suppress(CodeGuardianError):
+            self._ensure_sandbox(state, clone)
         return TesterInput(
             spec=analyst.spec,
             blast=blast,
@@ -492,9 +534,11 @@ class SlotInputFactory:
             provider=self._provider(state),
             model="tester",
             budget=BudgetTracker(),
-            clone_root=state.clone or context.clone_root,
+            clone_root=clone,
             target_path=blast.target_path,
             target_symbol=blast.target_qualified_name,
+            sandbox_executor=state.sandbox,
+            runner_argv=("python3", "-m", "pytest"),
         )
 
     def _writer(self, slot: str, context: LoopContext) -> WriterInput:
@@ -503,7 +547,7 @@ class SlotInputFactory:
         blast = self._require(context, "blast")
         tester = self._require(context, "tester")
         clone = state.clone or context.clone_root
-        state.sandbox = state.stack.enter_context(open_sandbox(clone, self._config))
+        self._ensure_sandbox(state, clone)
         skeleton = ""
         with contextlib.suppress(OSError):
             skeleton = (clone / blast.target_path).read_text(encoding="utf-8")
@@ -615,6 +659,26 @@ class SlotInputFactory:
             budget=BudgetTracker(),
             clone_root=state.clone or context.clone_root,
             existing_skills=existing,
+        )
+
+    def _project_test_suite(
+        self, slot: str, context: LoopContext
+    ) -> ProjectTestSuiteInput:
+        state = self._state(context.run_id)
+        recon = self._require(context, "recon")
+        clone = state.clone or context.clone_root
+        # Best-effort sandbox: by the time this slot runs, the writer
+        # already opened one and it is still live in state.stack. If
+        # that sandbox is gone for any reason, the agent refuses
+        # cleanly instead of crashing.
+        with contextlib.suppress(CodeGuardianError):
+            self._ensure_sandbox(state, clone)
+        extensions = (recon.artifact or {}).get("extensions") or {}
+        return ProjectTestSuiteInput(
+            clone_root=clone,
+            test_roots=tuple(extensions.get("test_roots") or ()),
+            test_command=extensions.get("test_command"),
+            sandbox_executor=state.sandbox,
         )
 
     def _reconstruct(self, slot: str, data: dict[str, Any]) -> Any:
@@ -943,6 +1007,76 @@ def _splice_candidate(original: str, symbol: str, candidate: str) -> str | None:
     return spliced
 
 
+_MYPY_ARGV = (
+    "python3",
+    "-m",
+    "mypy",
+    "--ignore-missing-imports",
+    "--follow-imports=silent",
+    "--no-error-summary",
+    "--no-incremental",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _MypyOutcome:
+    """Result of one mypy invocation inside the sandbox.
+
+    ``status`` is the three-way classification the caller needs:
+      - ``"pass"``: mypy ran and found no type errors.
+      - ``"fail"``: mypy ran and reported type errors.
+      - ``"skip"``: mypy could not produce a usable answer (not installed,
+        fatal error, or execution failure). A skip is not a failure —
+        the sandbox is not required to ship a static checker.
+    """
+
+    status: Literal["pass", "fail", "skip"]
+    detail: str = ""
+
+
+def _run_mypy(executor: SandboxExecutorAdapter, target_path: str) -> _MypyOutcome:
+    """Run mypy on one file inside the sandbox and classify the result."""
+    try:
+        outcome = executor.run([*_MYPY_ARGV, target_path], timeout_s=120.0)
+    except CodeGuardianError as exc:
+        return _MypyOutcome("skip", f"mypy execution failed: {exc.message[:200]}")
+
+    stdout = (outcome.stdout or "").strip()
+    stderr = (outcome.stderr or "").strip()
+    combined = "\n".join(part for part in (stdout, stderr) if part)
+
+    if outcome.exit_code == 127 or "No module named mypy" in combined:
+        return _MypyOutcome("skip", "mypy not installed in sandbox")
+    if outcome.exit_code == 0:
+        return _MypyOutcome("pass")
+    if outcome.exit_code == 2:
+        return _MypyOutcome("skip", f"mypy fatal: {combined[-200:] or 'exit code 2'}")
+    return _MypyOutcome("fail", combined[-500:] or f"mypy exit {outcome.exit_code}")
+
+
+def _mypy_verdict(
+    before: _MypyOutcome,
+    after: _MypyOutcome,
+) -> tuple[Literal["pass", "fail", "skip"], str]:
+    """Combine baseline and post-splice mypy outcomes into one verdict.
+
+    Returns:
+        A two-tuple ``(verdict, detail)``:
+          - ``("pass", "")`` — no regression.
+          - ``("fail", "<errors>")`` — the candidate introduced type errors.
+          - ``("skip", "<reason>")`` — mypy could not produce a verdict.
+    """
+    if before.status == "skip":
+        return "skip", f"baseline: {before.detail}"
+    if after.status == "skip":
+        return "skip", f"post-splice: {after.detail}"
+    if before.status == "fail":
+        return "skip", "baseline already failed mypy; cannot attribute new errors"
+    if after.status == "fail":
+        return "fail", after.detail
+    return "pass", ""
+
+
 @dataclass(frozen=True, slots=True)
 class SandboxVerifyInput:
     """Input to the deterministic sandbox verification slot."""
@@ -1029,6 +1163,12 @@ class SandboxVerifyAgent:
             else ""
         )
         try:
+            # Baseline type check: runs against the ORIGINAL file, which is
+            # still on disk because the spliced write has not happened yet.
+            # Capturing the pre-existing type-error state prevents blaming
+            # the candidate for errors it did not introduce.
+            mypy_before = _run_mypy(executor, input.target_path)
+
             executor.write_file(input.target_path, spliced)
             if test_source:
                 executor.write_file(_CHARACTERIZATION_TEST_NAME, test_source)
@@ -1057,6 +1197,26 @@ class SandboxVerifyAgent:
                 test_result = "SKIPPED: no characterization test available"
                 summary = "candidate spliced; no characterization test to run"
                 test_output = None
+
+            # Post-splice type check on the candidate. A regression against
+            # the baseline becomes a FAIL prefix, so the correctness
+            # verifier's existing pre-scan (startswith("FAIL") → apply_veto)
+            # downgrades a model "pass" to "uncertain" automatically. No
+            # changes are required in correctness_verifier.py.
+            mypy_after = _run_mypy(executor, input.target_path)
+            mypy_verdict, mypy_detail = _mypy_verdict(mypy_before, mypy_after)
+
+            if mypy_verdict == "fail":
+                passed = False
+                if test_result.startswith("FAIL"):
+                    test_result = f"{test_result}\nFAIL: mypy: {mypy_detail}"
+                else:
+                    test_result = f"FAIL: mypy: {mypy_detail}"
+                summary = f"{summary}; mypy reported type errors"
+            elif mypy_verdict == "skip":
+                summary = f"{summary}; mypy skipped ({mypy_detail})"
+            else:
+                summary = f"{summary}; mypy passed"
         finally:
             with contextlib.suppress(Exception):
                 executor.write_file(input.target_path, original)
@@ -1134,6 +1294,11 @@ def build_agent_registry() -> AgentRegistry:
             "skill_curator",
             SkillCuratorAgent(),
             {"llm", "reasoning", "skill-producer"},
+        ),
+        (
+            "project_test_suite",
+            ProjectTestSuiteAgent(),
+            {"deterministic", "test-suite-runner"},
         ),
     )
     for name, agent, tags in specs:

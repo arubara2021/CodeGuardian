@@ -236,6 +236,7 @@ class TestGateTable:
             "sandbox_verify",
             "verifier",
             "skill_curator",
+            "project_test_suite",
         }
         assert set(gates) == expected
 

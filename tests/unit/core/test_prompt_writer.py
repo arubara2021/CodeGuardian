@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 from codeguardian.core.errors import CodeGuardianError
@@ -183,3 +184,59 @@ class TestWriterLoadErrors:
     def test_unknown_version_raises(self) -> None:
         with pytest.raises(CodeGuardianError):
             render_prompt("writer", "9.9.9", SAMPLE_VARS, prompts_root=PROMPTS_ROOT)
+
+
+class TestWriterV120:
+    """v1.2.0 = v1.0.0 + TypeVar guidance (non-retry path)."""
+
+    def test_renders_without_error(self) -> None:
+        result = render_prompt(
+            "writer", "1.2.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        )
+        assert result.role == "writer"
+        assert result.version == "1.2.0"
+
+    def test_type_guidance_present(self) -> None:
+        rendered = render_prompt(
+            "writer", "1.2.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        ).rendered
+        assert "Type annotations" in rendered
+        assert "comparison" in rendered.lower()
+        assert "cannot be annotated `object`" in rendered
+
+    def test_v100_sections_preserved(self) -> None:
+        rendered = render_prompt(
+            "writer", "1.2.0", SAMPLE_VARS, prompts_root=PROMPTS_ROOT
+        ).rendered
+        assert "Writer Role" in rendered
+        assert "preservation" in rendered.lower()
+
+
+class TestWriterV130:
+    """v1.3.0 = v1.1.0 + TypeVar guidance (retry path)."""
+
+    RETRY_VARS: ClassVar[dict] = {
+        **SAMPLE_VARS,
+        "previous_attempt": "def send(self, request: object) -> object:\n    return self._send(request)\n",
+        "test_failure": "AssertionError: assert session.send('req') is not None",
+        "previous_diff": "--- a\n+++ b\n@@ -1 +1 @@\n-def send(self, request):\n+def send(self, request: object) -> object:\n",
+    }
+
+    def test_renders_with_retry_vars(self) -> None:
+        result = render_prompt(
+            "writer", "1.3.0", self.RETRY_VARS, prompts_root=PROMPTS_ROOT
+        )
+        assert result.version == "1.3.0"
+
+    def test_type_guidance_present(self) -> None:
+        rendered = render_prompt(
+            "writer", "1.3.0", self.RETRY_VARS, prompts_root=PROMPTS_ROOT
+        ).rendered
+        assert "Type annotations" in rendered
+        assert "cannot be annotated `object`" in rendered
+
+    def test_retry_feedback_section_preserved(self) -> None:
+        rendered = render_prompt(
+            "writer", "1.3.0", self.RETRY_VARS, prompts_root=PROMPTS_ROOT
+        ).rendered
+        assert "Previous attempt feedback" in rendered

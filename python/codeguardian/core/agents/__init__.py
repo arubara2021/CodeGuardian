@@ -18,6 +18,7 @@ from .analyst import AnalystAgent
 from .blast import BlastAgent
 from .contract_verifier import ContractVerifier
 from .correctness_verifier import CorrectnessVerifier
+from .project_test_suite import ProjectTestSuiteAgent
 from .recon import ReconAgent
 from .security_verifier import SecurityVerifier
 from .skill_curator import SkillCuratorAgent
@@ -34,6 +35,7 @@ __all__ = [
     "ContractVerifier",
     "CorrectnessVerifier",
     "FailureCategory",
+    "ProjectTestSuiteAgent",
     "ReconAgent",
     "SecurityVerifier",
     "SkillCuratorAgent",

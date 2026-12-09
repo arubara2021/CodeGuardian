@@ -36,6 +36,39 @@ _SIMPLE_SOURCE = (
 _ORPHAN_SOURCE = "def orphan_fn():\n    return 42\n"
 
 
+async def test_cross_file_callers_detected(tmp_path: Path) -> None:
+    """Blast reports callers defined in a different file from the target.
+
+    Regression test for cross-file call resolution. The kernel's symbol
+    table is repository-wide, so a function imported from one module and
+    called in another produces a Call edge that compute_direct_callers
+    follows regardless of file boundaries. This is what makes
+    blast_scope="cross-file" honest for Python.
+    """
+    target_source = "def helper(x):\n    return x * 2\n"
+    caller_source = (
+        "from target import helper\n\ndef cross_file_caller():\n    return helper(7)\n"
+    )
+    cpg_bytes = _native.build_graph(
+        [
+            ("target.py", "python", target_source),
+            ("caller.py", "python", caller_source),
+        ]
+    )
+    result = await BlastAgent().run(
+        BlastInput(
+            cpg_bytes=cpg_bytes,
+            target_path="target.py",
+            target_qualified_name="helper",
+            clone_root=tmp_path,
+        )
+    )
+    assert len(result.direct_callers) == 1
+    caller = result.direct_callers[0]
+    assert caller["qualified_name"] == "cross_file_caller"
+    assert caller["path"] == "caller.py"
+
+
 async def test_artifact_validates_against_schema(tmp_path: Path, schema: dict) -> None:
     import jsonschema
 

@@ -148,10 +148,10 @@ _SLOTS: tuple[PhaseSlot, ...] = (
     PhaseSlot(
         name="project_test_suite",
         required=False,
-        capability_tags=frozenset({"llm", "coding", "test-suite-producer"}),
+        capability_tags=frozenset({"deterministic", "test-suite-runner"}),
         input_schema=Any,
         output_schema=Any,
-        gate=None,
+        gate="project_test_suite",
         blast_band=None,
         phase_name="project_test_suite",
         group="output",

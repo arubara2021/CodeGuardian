@@ -52,7 +52,7 @@ from typing import Any, ClassVar, Literal
 
 import yaml
 
-from codeguardian.core.errors import CodeGuardianError
+from codeguardian.core.errors import CodeGuardianError, ErrorCode
 from codeguardian.core.plugins import BudgetTracker
 from codeguardian.core.prompts import (
     SkillProposalOutput,
@@ -80,6 +80,13 @@ DedupeStatus = Literal["unique", "duplicate"]
 
 
 MIN_RUNS_FOR_PROPOSAL = 3
+
+# Reasoning models on the cheap tier can spend the entire default 4,096-token
+# budget on internal reasoning before emitting visible text, leaving an empty
+# body for json.loads. Match the tester's floor: 16,384 gives reasoning real
+# headroom while capping runaway generation. The skill proposal itself is
+# ~200–500 tokens; the rest is thinking budget.
+_MODEL_OPTIONS = ModelOptions(max_tokens=16384)
 
 _SKILL_NAME_RE = re.compile(r"^[a-z0-9-]+$")
 
@@ -279,13 +286,52 @@ class SkillCuratorAgent:
         }
         prompt_result = render_prompt("skill_curator", input.prompt_version, variables)
 
-        response, latency_ms = await tracked_model_call(
-            input.provider,
-            prompt_result.rendered,
-            input.model,
-            ModelOptions(),
-            "skill_curator",
-        )
+        try:
+            response, latency_ms = await tracked_model_call(
+                input.provider,
+                prompt_result.rendered,
+                input.model,
+                _MODEL_OPTIONS,
+                "skill_curator",
+            )
+        except CodeGuardianError as exc:
+            # Mirror the tester's discipline: a model-availability failure
+            # on a low-priority slot becomes an honest refusal, never an
+            # uncaught exception. The skill curator is the cheapest-tier
+            # role and its output is optional — losing one learnable skill
+            # is not a reason to abort the whole run. Auth failures
+            # propagate: they are a misconfiguration the operator must fix.
+            if exc.code in (
+                ErrorCode.MODEL_CONTEXT_EXCEEDED,
+                ErrorCode.MODEL_RATE_LIMITED,
+                ErrorCode.MODEL_UNAVAILABLE,
+                ErrorCode.PROVIDER_UNAVAILABLE,
+            ):
+                return _schema_refusal(
+                    f"model unavailable: {exc.code.value}: {exc.message[:150]}",
+                    source_runs=source_runs,
+                )
+            raise
+
+        if not response.text.strip():
+            # The provider raises MODEL_CONTEXT_EXCEEDED for empty content
+            # with finish_reason="length"; the remaining case is empty
+            # content with finish_reason="stop", which previously surfaced
+            # as a misleading "invalid JSON: Expecting value: line 1
+            # column 1". Name the real cause so the operator can act.
+            _record(
+                input,
+                prompt_result.rendered,
+                response,
+                latency_ms,
+                outcome="schema_violation",
+                failure_category="schema",
+            )
+            return _schema_refusal(
+                f"empty model response (finish_reason={response.finish_reason!r}); "
+                "consider raising max_tokens",
+                source_runs=source_runs,
+            )
 
         try:
             parsed = json.loads(response.text)

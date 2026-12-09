@@ -192,7 +192,7 @@ class WriterAgent:
     requires_tools = ("function-body", "call-graph-slice")
     can_refuse = True
     prompt_role = "writer"
-    prompt_version = "1.0.0"
+    prompt_version = "1.2.0"
 
     async def run(self, input: WriterInput) -> WriterResult:
         """Run the writer agent."""
@@ -241,7 +241,7 @@ class WriterAgent:
         is_retry = bool(
             input.previous_attempt or input.test_failure or input.previous_diff
         )
-        version = "1.1.0" if is_retry else "1.0.0"
+        version = "1.3.0" if is_retry else "1.2.0"
 
         base_vars = {
             "target_symbol": input.target_symbol,
@@ -480,7 +480,8 @@ def _verify_candidate(
             outcome = executor.run(
                 [
                     "python3",
-                    "run_pytest.py",
+                    "-m",
+                    "pytest",
                     input.characterization_test_path,
                     "-q",
                     "--tb=no",

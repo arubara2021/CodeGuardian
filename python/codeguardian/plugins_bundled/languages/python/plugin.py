@@ -16,7 +16,7 @@ class PythonPlugin:
     test_runner = "pytest"
     refactor_rules = ("add_type_hints", "extract_function", "rename_symbol")
     reliability_tier = "high"
-    blast_scope = "same-file"
+    blast_scope = "cross-file"
     kernel_extensible = False
 
     __manifest__ = {
@@ -36,7 +36,7 @@ class PythonPlugin:
                 "rename_symbol",
             ],
             "reliability_tier": "high",
-            "blast_scope": "same-file",
+            "blast_scope": "cross-file",
             "kernel_extensible": False,
         },
         "permissions": {

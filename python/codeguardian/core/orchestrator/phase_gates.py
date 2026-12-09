@@ -281,6 +281,23 @@ class Gates:
                 )
 
     @staticmethod
+    def project_test_suite_exit(ctx: PhaseContext) -> None:
+        """Project test suite must produce a result object.
+
+        A failing suite is a legitimate outcome — the result says
+        ``passed=False`` and the pipeline records that honestly. The
+        gate only rejects a missing result, which would be a wiring
+        bug rather than an honest failure.
+        """
+        result = ctx.results.get("project_test_suite")
+        if result is None:
+            raise CodeGuardianError(
+                ErrorCode.SYS_INVARIANT_VIOLATED,
+                "project_test_suite exit gate: no result for slot 'project_test_suite'",
+                details={"slot": "project_test_suite"},
+            )
+
+    @staticmethod
     def skill_curator_exit(ctx: PhaseContext) -> None:
         """Skill curator must produce a well-shaped result.
 
@@ -314,6 +331,9 @@ _GATE_TABLE: Mapping[str, GatePair] = {
     "sandbox_verify": GatePair(entry=_noop_gate, exit=Gates.sandbox_verify_exit),
     "verifier": GatePair(entry=Gates.verifier_entry, exit=Gates.verifier_exit),
     "skill_curator": GatePair(entry=_noop_gate, exit=Gates.skill_curator_exit),
+    "project_test_suite": GatePair(
+        entry=_noop_gate, exit=Gates.project_test_suite_exit
+    ),
 }
 
 

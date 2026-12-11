@@ -1,0 +1,252 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-labelledby="cf-title cf-desc">
+  <title id="cf-title">Cross-family enforcement by the router</title>
+  <desc id="cf-desc">The router records the writer's family at runtime. When planning a verifier, it reads _last_used_by_role and builds an excluded_families set. The verifier's candidate pool is filtered against this set. If no eligible model remains, the router raises SYS_INVARIANT_VIOLATED rather than allowing a same-family verifier.</desc>
+
+  <defs>
+
+    <pattern id="cf-dotgrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#0F172A" opacity="0.045" />
+    </pattern>
+
+
+    <linearGradient id="cf-spectrum" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7C3AED" stop-opacity="0" />
+      <stop offset="18%" stop-color="#7C3AED" stop-opacity="0.85" />
+      <stop offset="50%" stop-color="#D97706" stop-opacity="0.9" />
+      <stop offset="76%" stop-color="#059669" stop-opacity="0.85" />
+      <stop offset="92%" stop-color="#DC2626" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#DC2626" stop-opacity="0" />
+    </linearGradient>
+
+
+    <linearGradient id="cf-router-surface" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFDF7" />
+      <stop offset="100%" stop-color="#FEF6E4" />
+    </linearGradient>
+
+    <linearGradient id="cf-verifier-surface" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F7FEF9" />
+      <stop offset="100%" stop-color="#ECFDF5" />
+    </linearGradient>
+
+    <linearGradient id="cf-fail-surface" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFBFB" />
+      <stop offset="100%" stop-color="#FEF2F2" />
+    </linearGradient>
+
+
+    <filter id="cf-card-shadow" x="-6%" y="-12%" width="112%" height="132%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.035" />
+      <feDropShadow dx="0" dy="5" stdDeviation="12" flood-color="#0F172A" flood-opacity="0.05" />
+    </filter>
+
+    <filter id="cf-amber-shadow" x="-6%" y="-12%" width="112%" height="132%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#D97706" flood-opacity="0.07" />
+      <feDropShadow dx="0" dy="6" stdDeviation="14" flood-color="#D97706" flood-opacity="0.08" />
+    </filter>
+
+
+    <clipPath id="clip-cf-1"><rect x="64" y="90" width="336" height="114" rx="12" /></clipPath>
+    <clipPath id="clip-cf-2"><rect x="452" y="90" width="376" height="114" rx="12" /></clipPath>
+    <clipPath id="clip-cf-3"><rect x="880" y="90" width="336" height="114" rx="12" /></clipPath>
+    <clipPath id="clip-cf-4"><rect x="64" y="272" width="1152" height="160" rx="12" /></clipPath>
+    <clipPath id="clip-cf-5"><rect x="64" y="474" width="1152" height="108" rx="12" /></clipPath>
+    <clipPath id="clip-cf-6"><rect x="64" y="600" width="1152" height="104" rx="12" /></clipPath>
+
+
+    <marker id="cf-arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#64748B" />
+    </marker>
+    <marker id="cf-arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#D97706" />
+    </marker>
+    <marker id="cf-arrow-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#DC2626" />
+    </marker>
+    <marker id="cf-arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#059669" />
+    </marker>
+  </defs>
+
+  <style>
+    .cf-title        { font: 700 25px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #09090B; letter-spacing: -0.5px; }
+    .cf-subtitle     { font: 400 13.5px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #52525B; }
+    .cf-stage-label  { font: 700 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #334155; letter-spacing: 1.4px; }
+    .cf-stage-py     { font: 700 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #6D28D9; letter-spacing: 1.4px; }
+    .cf-stage-amber  { font: 700 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #B45309; letter-spacing: 1.4px; }
+    .cf-stage-green  { font: 700 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #047857; letter-spacing: 1.4px; }
+    .cf-stage-red    { font: 700 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #B91C1C; letter-spacing: 1.4px; }
+
+    .cf-box-title    { font: 700 14.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0F172A; }
+    .cf-mono         { font: 500 12.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0F172A; }
+    .cf-mono-k       { font: 500 11.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #64748B; }
+    .cf-mono-py      { font: 600 12.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #6D28D9; }
+    .cf-mono-warn    { font: 600 12.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #B45309; }
+    .cf-mono-ok      { font: 600 13px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #047857; }
+    .cf-mono-sub-ok  { font: 500 12.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #334155; }
+    .cf-mono-strike  { font: 600 13px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #B91C1C; text-decoration: line-through; }
+    .cf-mono-err     { font: 600 12.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #B91C1C; }
+    .cf-edge-pill    { font: 600 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #B91C1C; }
+    .cf-note         { font: 400 12px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #64748B; font-style: italic; }
+
+    .cf-card         { fill: #FFFFFF; stroke: #E2E8F0; stroke-width: 1; }
+    .cf-card-router  { fill: url(#cf-router-surface); stroke: #F59E0B; stroke-width: 1.5; }
+    .cf-card-pool    { fill: #F8FAFC; stroke: #CBD5E1; stroke-width: 1.25; }
+    .cf-card-verif   { fill: url(#cf-verifier-surface); stroke: #34D399; stroke-width: 1.5; }
+    .cf-card-fail    { fill: url(#cf-fail-surface); stroke: #FCA5A5; stroke-width: 1.25; stroke-dasharray: 5 3; }
+
+    .cf-arrow-h      { stroke: #64748B; stroke-width: 1.75; fill: none; }
+    .cf-arrow-v      { stroke: #D97706; stroke-width: 1.75; fill: none; }
+    .cf-arrow-excl   { stroke: #DC2626; stroke-width: 1.75; fill: none; }
+    .cf-arrow-sel    { stroke: #059669; stroke-width: 1.85; fill: none; }
+  </style>
+
+
+  <rect width="1280" height="720" rx="16" fill="#FFFFFF" />
+  <rect width="1280" height="720" rx="16" fill="url(#cf-dotgrid)" />
+  <rect x="0.5" y="0.5" width="1279" height="719" rx="15.5" fill="none" stroke="#E2E8F0" />
+  <rect x="64" y="0" width="1152" height="3" rx="1.5" fill="url(#cf-spectrum)" />
+
+
+  <text x="64" y="40" class="cf-title">Cross-family enforcement by the router</text>
+  <text x="64" y="62" class="cf-subtitle">Runtime state, not static configuration. The router fails closed when it cannot prove independence.</text>
+  <line x1="64" y1="76" x2="1216" y2="76" stroke="#E2E8F0" stroke-width="1" />
+
+
+  <g filter="url(#cf-card-shadow)">
+    <rect class="cf-card" x="64" y="90" width="336" height="114" rx="12" />
+  </g>
+  <g clip-path="url(#clip-cf-1)">
+    <rect x="64" y="90" width="4.5" height="114" fill="#7C3AED" />
+  </g>
+  <text x="86" y="111" class="cf-stage-py">STAGE 1 · WRITER RESOLVES</text>
+  <line x1="86" y1="121" x2="380" y2="121" stroke="#F1F5F9" stroke-width="1" />
+
+  <text x="232" y="143" text-anchor="middle" class="cf-box-title">Writer</text>
+  <rect x="132" y="151" width="200" height="22" rx="6" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1" />
+  <text x="232" y="166" text-anchor="middle" class="cf-mono-py">openai/gpt-oss-120b</text>
+  <text x="232" y="191" text-anchor="middle" class="cf-mono-k">family: openai</text>
+
+
+  <line class="cf-arrow-h" x1="400" y1="147" x2="448" y2="147" marker-end="url(#cf-arrow-slate)" />
+
+
+  <g filter="url(#cf-card-shadow)">
+    <rect class="cf-card" x="452" y="90" width="376" height="114" rx="12" />
+  </g>
+  <g clip-path="url(#clip-cf-2)">
+    <rect x="452" y="90" width="4.5" height="114" fill="#D97706" />
+  </g>
+  <text x="474" y="111" class="cf-stage-amber">STAGE 2 · STATE RECORDED</text>
+  <line x1="474" y1="121" x2="808" y2="121" stroke="#F1F5F9" stroke-width="1" />
+
+  <text x="474" y="142" class="cf-mono-k">_last_used_by_role["writer"]</text>
+  <rect x="474" y="150" width="334" height="22" rx="6" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1" />
+  <text x="483" y="165" class="cf-mono">= "openai/gpt-oss-120b"</text>
+  <text x="474" y="191" class="cf-mono-k">recorded by _record_success()</text>
+
+
+  <line class="cf-arrow-h" x1="828" y1="147" x2="876" y2="147" marker-end="url(#cf-arrow-slate)" />
+
+
+  <g filter="url(#cf-amber-shadow)">
+    <rect class="cf-card-router" x="880" y="90" width="336" height="114" rx="12" />
+  </g>
+  <g clip-path="url(#clip-cf-3)">
+    <rect x="880" y="90" width="4.5" height="114" fill="#D97706" />
+  </g>
+  <text x="902" y="111" class="cf-stage-amber">STAGE 3 · EXCLUSION COMPUTED</text>
+  <line x1="902" y1="121" x2="1196" y2="121" stroke="#FDE68A" stroke-width="1" />
+
+  <text x="902" y="142" class="cf-mono-k">_excluded_families_for("writer")</text>
+  <rect x="902" y="150" width="294" height="22" rx="6" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1" />
+  <text x="911" y="165" class="cf-mono-warn">→ frozenset({"openai"})</text>
+  <text x="902" y="191" class="cf-mono-k">via _last_used_by_role lookup</text>
+
+
+
+  <path class="cf-arrow-excl" d="M 1016,204 V 224 Q 1016,232 1008,232 H 84 Q 76,232 76,240 V 370 Q 76,378 84,378 H 89" marker-end="url(#cf-arrow-red)" />
+
+
+  <rect x="330" y="221" width="218" height="22" rx="11" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1" />
+  <text x="439" y="235.5" text-anchor="middle" class="cf-edge-pill">family exclusion applied here</text>
+
+
+  <line x1="640" y1="227" x2="640" y2="237" stroke="#FFFFFF" stroke-width="6" />
+
+
+  <line class="cf-arrow-v" x1="640" y1="204" x2="640" y2="269" marker-end="url(#cf-arrow-amber)" />
+  <line class="cf-arrow-v" x1="1048" y1="204" x2="1048" y2="269" marker-end="url(#cf-arrow-amber)" />
+
+
+  <g filter="url(#cf-card-shadow)">
+    <rect class="cf-card-pool" x="64" y="272" width="1152" height="160" rx="12" />
+  </g>
+  <g clip-path="url(#clip-cf-4)">
+    <rect x="64" y="272" width="4.5" height="160" fill="#475569" />
+  </g>
+
+  <text x="92" y="294" class="cf-stage-label">STAGE 4 · VERIFIER CANDIDATE POOL</text>
+  <text x="92" y="314" class="cf-note">All discovered models satisfying the verifier's constraints (reasoning), before family exclusion.</text>
+  <line x1="92" y1="326" x2="1192" y2="326" stroke="#E2E8F0" stroke-width="1" />
+
+
+  <rect x="92" y="340" width="258" height="76" rx="8" fill="#FEF2F2" stroke="#F87171" stroke-width="1.5" stroke-dasharray="5 3" />
+  <text x="221" y="369" text-anchor="middle" class="cf-mono-strike">openai/gpt-oss-120b</text>
+  <rect x="131" y="381" width="180" height="20" rx="5" fill="#FEE2E2" />
+  <text x="221" y="395" text-anchor="middle" class="cf-mono-err">family: openai · EXCLUDED</text>
+
+
+  <rect x="366" y="340" width="258" height="76" rx="8" fill="#FFFFFF" stroke="#34D399" stroke-width="1.5" />
+  <text x="495" y="369" text-anchor="middle" class="cf-mono-ok">qwen/qwen3.8-27b</text>
+  <rect x="415" y="381" width="160" height="20" rx="5" fill="#ECFDF5" />
+  <text x="495" y="395" text-anchor="middle" class="cf-mono-k">family: qwen · eligible</text>
+
+
+  <rect x="640" y="340" width="258" height="76" rx="8" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.25" />
+  <text x="769" y="369" text-anchor="middle" class="cf-mono-ok">deepseek/deepseek-v4</text>
+  <rect x="679" y="381" width="180" height="20" rx="5" fill="#ECFDF5" />
+  <text x="769" y="395" text-anchor="middle" class="cf-mono-k">family: deepseek · eligible</text>
+
+
+  <rect x="914" y="340" width="278" height="76" rx="8" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.25" />
+  <text x="1053" y="369" text-anchor="middle" class="cf-mono-ok">anthropic/claude-opus-5.5</text>
+  <rect x="958" y="381" width="190" height="20" rx="5" fill="#ECFDF5" />
+  <text x="1053" y="395" text-anchor="middle" class="cf-mono-k">family: anthropic · eligible</text>
+
+
+  <line class="cf-arrow-sel" x1="495" y1="416" x2="495" y2="471" marker-end="url(#cf-arrow-green)" />
+
+
+  <g filter="url(#cf-card-shadow)">
+    <rect class="cf-card-verif" x="64" y="474" width="1152" height="108" rx="12" />
+  </g>
+  <g clip-path="url(#clip-cf-5)">
+    <rect x="64" y="474" width="4.5" height="108" fill="#059669" />
+  </g>
+
+  <text x="92" y="496" class="cf-stage-green">STAGE 5 · VERIFIER SELECTED</text>
+  <line x1="92" y1="506" x2="1192" y2="506" stroke="#A7F3D0" stroke-width="1" />
+
+  <text x="640" y="528" text-anchor="middle" class="cf-box-title">verifier_correctness · verifier_security · verifier_contract</text>
+  <rect x="498" y="535" width="284" height="22" rx="6" fill="#DCFCE7" stroke="#86EFAC" stroke-width="1" />
+  <text x="640" y="550" text-anchor="middle" class="cf-mono-ok">qwen/qwen3.8-27b (family: qwen)</text>
+  <text x="640" y="572" text-anchor="middle" class="cf-mono-sub-ok">3 independent verifiers, all excluded from the writer's family</text>
+
+
+  <g filter="url(#cf-card-shadow)">
+    <rect class="cf-card-fail" x="64" y="600" width="1152" height="104" rx="12" />
+  </g>
+  <g clip-path="url(#clip-cf-6)">
+    <rect x="64" y="600" width="4.5" height="104" fill="#DC2626" />
+  </g>
+
+  <text x="92" y="621" class="cf-stage-red">STAGE 6 · FAIL-CLOSED PATH</text>
+  <text x="92" y="641" class="cf-note">If the writer's model is removed from the registry, the router raises rather than silently dropping the constraint.</text>
+
+  <rect x="92" y="654" width="1100" height="36" rx="8" fill="#FEE2E2" fill-opacity="0.7" stroke="#FCA5A5" stroke-width="1" />
+  <circle cx="112" cy="672" r="7" fill="none" stroke="#B91C1C" stroke-width="1.4" />
+  <line x1="112" y1="668.5" x2="112" y2="672.5" stroke="#B91C1C" stroke-width="1.5" stroke-linecap="round" />
+  <circle cx="112" cy="675.5" r="0.9" fill="#B91C1C" />
+  <text x="128" y="676.5" class="cf-mono-err">SYS_INVARIANT_VIOLATED: cross-family independence cannot be enforced</text>
+</svg>

@@ -1,0 +1,225 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 800" width="1100" height="800" role="img" aria-labelledby="fl-title fl-desc">
+  <title id="fl-title">The fix loop</title>
+  <desc id="fl-desc">A four-stage cycle used for every defect in the audit: Search, Prove, Fix, Verify. A passing artifact closes the loop; a contradicting artifact returns to Search.</desc>
+
+  <defs>
+
+    <pattern id="fl-dotgrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#0F172A" opacity="0.045" />
+    </pattern>
+
+
+    <linearGradient id="fl-spectrum" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0284C7" stop-opacity="0" />
+      <stop offset="20%" stop-color="#0284C7" stop-opacity="0.85" />
+      <stop offset="46%" stop-color="#7C3AED" stop-opacity="0.85" />
+      <stop offset="72%" stop-color="#D97706" stop-opacity="0.85" />
+      <stop offset="92%" stop-color="#059669" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#059669" stop-opacity="0" />
+    </linearGradient>
+
+
+    <linearGradient id="fl-audit-surface" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFDF7" />
+      <stop offset="100%" stop-color="#FEF6E4" />
+    </linearGradient>
+
+
+    <filter id="fl-card-shadow" x="-6%" y="-10%" width="112%" height="128%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.035" />
+      <feDropShadow dx="0" dy="6" stdDeviation="14" flood-color="#0F172A" flood-opacity="0.05" />
+    </filter>
+
+
+    <clipPath id="clip-fl-1"><rect x="124" y="102" width="404" height="168" rx="12" /></clipPath>
+    <clipPath id="clip-fl-2"><rect x="632" y="102" width="404" height="168" rx="12" /></clipPath>
+    <clipPath id="clip-fl-3"><rect x="632" y="334" width="404" height="168" rx="12" /></clipPath>
+    <clipPath id="clip-fl-4"><rect x="124" y="334" width="404" height="168" rx="12" /></clipPath>
+    <clipPath id="clip-fl-audit"><rect x="64" y="642" width="972" height="132" rx="12" /></clipPath>
+
+
+    <marker id="fl-arrow-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#0284C7" />
+    </marker>
+    <marker id="fl-arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#7C3AED" />
+    </marker>
+    <marker id="fl-arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#D97706" />
+    </marker>
+    <marker id="fl-arrow-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#DC2626" />
+    </marker>
+    <marker id="fl-arrow-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#059669" />
+    </marker>
+  </defs>
+
+  <style>
+    .title        { font: 700 25px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #09090B; letter-spacing: -0.5px; }
+    .subtitle     { font: 400 13.5px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #52525B; }
+    .stage-num    { font: 700 13px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .stage-name   { font: 700 16px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0F172A; letter-spacing: 0.8px; }
+    .stage-body   { font: 400 12.5px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #334155; }
+    .note         { font: 500 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #475569; }
+    .audit-title  { font: 700 12px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #B45309; letter-spacing: 1px; }
+    .audit-seq    { font: 600 12.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #92400E; }
+    .audit-note   { font: 400 12px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #475569; }
+    .label-ok     { font: 600 11.5px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #047857; letter-spacing: 0.3px; }
+    .label-bad    { font: 600 11.5px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #B91C1C; letter-spacing: 0.3px; }
+    .close-text   { font: 700 13.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #047857; letter-spacing: 1.4px; }
+    .retry-text   { font: 600 12px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #B91C1C; }
+
+    .card         { fill: #FFFFFF; stroke: #E2E8F0; stroke-width: 1; }
+    .card-search  { stroke: #BAE6FD; stroke-width: 1.25; }
+    .card-prove   { stroke: #DDD6FE; stroke-width: 1.25; }
+    .card-fix     { stroke: #FDE68A; stroke-width: 1.25; }
+    .card-verify  { stroke: #A7F3D0; stroke-width: 1.25; }
+    .card-divider { stroke: #F1F5F9; stroke-width: 1; }
+
+    .num-search   { fill: #0369A1; }
+    .num-prove    { fill: #6D28D9; }
+    .num-fix      { fill: #B45309; }
+    .num-verify   { fill: #047857; }
+
+    .arrow-cyan   { stroke: #0284C7; stroke-width: 1.85; fill: none; }
+    .arrow-purple { stroke: #7C3AED; stroke-width: 1.85; fill: none; }
+    .arrow-amber  { stroke: #D97706; stroke-width: 1.85; fill: none; }
+    .arrow-red    { stroke: #DC2626; stroke-width: 1.85; fill: none; stroke-dasharray: 5 4; }
+    .arrow-ok     { stroke: #059669; stroke-width: 1.85; fill: none; }
+
+    .pill-ok      { fill: #ECFDF5; stroke: #34D399; stroke-width: 1.5; }
+    .pill-bad     { fill: #FEF2F2; stroke: #F87171; stroke-width: 1.5; stroke-dasharray: 4 3; }
+    .audit-box    { fill: url(#fl-audit-surface); stroke: #FCD34D; stroke-width: 1.25; }
+  </style>
+
+
+  <rect width="1100" height="800" rx="16" fill="#FFFFFF" />
+  <rect width="1100" height="800" rx="16" fill="url(#fl-dotgrid)" />
+  <rect x="0.5" y="0.5" width="1099" height="799" rx="15.5" fill="none" stroke="#E2E8F0" />
+  <rect x="64" y="0" width="972" height="3" rx="1.5" fill="url(#fl-spectrum)" />
+
+
+  <text x="64" y="42" class="title">The fix loop</text>
+  <text x="64" y="64" class="subtitle">Search → Prove → Fix → Verify. The artifact, not the test suite, decides whether the loop closes.</text>
+  <line x1="64" y1="78" x2="1036" y2="78" stroke="#E2E8F0" stroke-width="1" />
+
+
+  <g filter="url(#fl-card-shadow)">
+    <rect class="card card-search" x="124" y="102" width="404" height="168" rx="12" />
+  </g>
+  <g clip-path="url(#clip-fl-1)">
+    <rect x="124" y="102" width="4.5" height="168" fill="#0284C7" />
+  </g>
+  <rect x="146" y="116" width="34" height="24" rx="6" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1" />
+  <text x="163" y="132.5" text-anchor="middle" class="stage-num num-search">01</text>
+  <text x="192" y="134" class="stage-name">SEARCH</text>
+  <line x1="146" y1="149" x2="508" y2="149" class="card-divider" />
+
+  <text x="146" y="174" class="stage-body">Read the code. Form a hypothesis about where the guarantee</text>
+  <text x="146" y="194" class="stage-body">might be weaker than the claim.</text>
+
+  <rect x="146" y="224" width="362" height="28" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+  <text x="156" y="242" class="note">Evidence: source files, docs, plugin metadata.</text>
+
+
+  <line class="arrow-cyan" x1="528" y1="186" x2="628" y2="186" marker-end="url(#fl-arrow-cyan)" />
+
+
+  <g filter="url(#fl-card-shadow)">
+    <rect class="card card-prove" x="632" y="102" width="404" height="168" rx="12" />
+  </g>
+  <g clip-path="url(#clip-fl-2)">
+    <rect x="632" y="102" width="4.5" height="168" fill="#7C3AED" />
+  </g>
+  <rect x="654" y="116" width="34" height="24" rx="6" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1" />
+  <text x="671" y="132.5" text-anchor="middle" class="stage-num num-prove">02</text>
+  <text x="700" y="134" class="stage-name">PROVE</text>
+  <line x1="654" y1="149" x2="1016" y2="149" class="card-divider" />
+
+  <text x="654" y="174" class="stage-body">Run the pipeline. Capture the artifact. The hypothesis is</text>
+  <text x="654" y="194" class="stage-body">confirmed or falsified by data, not by reading code.</text>
+
+  <rect x="654" y="224" width="362" height="28" rx="6" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1" />
+  <text x="664" y="242" class="note">Evidence: run-*.json, slot artifacts, audit chain.</text>
+
+
+  <line class="arrow-purple" x1="834" y1="270" x2="834" y2="330" marker-end="url(#fl-arrow-purple)" />
+
+
+  <g filter="url(#fl-card-shadow)">
+    <rect class="card card-fix" x="632" y="334" width="404" height="168" rx="12" />
+  </g>
+  <g clip-path="url(#clip-fl-3)">
+    <rect x="632" y="334" width="4.5" height="168" fill="#D97706" />
+  </g>
+  <rect x="654" y="348" width="34" height="24" rx="6" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1" />
+  <text x="671" y="364.5" text-anchor="middle" class="stage-num num-fix">03</text>
+  <text x="700" y="366" class="stage-name">FIX</text>
+  <line x1="654" y1="381" x2="1016" y2="381" class="card-divider" />
+
+  <text x="654" y="406" class="stage-body">Smallest change that closes the gap. New code, new</text>
+  <text x="654" y="426" class="stage-body">prompt, new test, new metadata. One change per defect.</text>
+
+  <rect x="654" y="456" width="362" height="28" rx="6" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1" />
+  <text x="664" y="474" class="note">Guard: the fix must not touch settled files.</text>
+
+
+  <line class="arrow-amber" x1="632" y1="418" x2="532" y2="418" marker-end="url(#fl-arrow-amber)" />
+
+
+  <g filter="url(#fl-card-shadow)">
+    <rect class="card card-verify" x="124" y="334" width="404" height="168" rx="12" />
+  </g>
+  <g clip-path="url(#clip-fl-4)">
+    <rect x="124" y="334" width="4.5" height="168" fill="#059669" />
+  </g>
+  <rect x="146" y="348" width="34" height="24" rx="6" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1" />
+  <text x="163" y="364.5" text-anchor="middle" class="stage-num num-verify">04</text>
+  <text x="192" y="366" class="stage-name">VERIFY</text>
+  <line x1="146" y1="381" x2="508" y2="381" class="card-divider" />
+
+  <text x="146" y="406" class="stage-body">Re-run the pipeline. Capture the new artifact. The fix</text>
+  <text x="146" y="426" class="stage-body">is real only if the new artifact proves the gap closed.</text>
+
+  <rect x="146" y="456" width="362" height="28" rx="6" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1" />
+  <text x="156" y="474" class="note">Evidence: before/after artifact pair, per defect.</text>
+
+
+
+  <path class="arrow-red" d="M 124,418 H 72 Q 64,418 64,410 V 194 Q 64,186 72,186 H 120" marker-end="url(#fl-arrow-red)" />
+  <text x="46" y="302" transform="rotate(-90 46 302)" text-anchor="middle" class="label-bad">evidence contradicts</text>
+
+
+  <line class="arrow-ok" x1="326" y1="502" x2="326" y2="570" marker-end="url(#fl-arrow-ok)" />
+  <rect x="256" y="523" width="140" height="22" rx="11" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1" />
+  <text x="326" y="537.5" text-anchor="middle" class="label-ok">evidence proves fix</text>
+
+
+  <g filter="url(#fl-card-shadow)">
+    <rect class="pill-ok" x="186" y="574" width="280" height="44" rx="22" />
+  </g>
+  <text x="326" y="601" text-anchor="middle" class="close-text">CLOSE</text>
+
+
+  <g filter="url(#fl-card-shadow)">
+    <rect class="pill-bad" x="664" y="574" width="340" height="44" rx="22" />
+  </g>
+  <text x="834" y="600.5" text-anchor="middle" class="retry-text">back to SEARCH with a new hypothesis</text>
+
+
+  <g filter="url(#fl-card-shadow)">
+    <rect class="audit-box" x="64" y="642" width="972" height="132" rx="12" />
+  </g>
+  <g clip-path="url(#clip-fl-audit)">
+    <rect x="64" y="642" width="4.5" height="132" fill="#D97706" />
+  </g>
+
+  <text x="550" y="666" text-anchor="middle" class="audit-title">Applied to the audit</text>
+
+  <rect x="275" y="676" width="550" height="28" rx="6" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1" />
+  <text x="550" y="694.5" text-anchor="middle" class="audit-seq">4.1 → 4.2 → 4.3 → 4.4 → 4.5 → 4.6 → T13</text>
+
+  <text x="550" y="728" text-anchor="middle" class="audit-note">Seven times. Each iteration ends in a verified before/after artifact pair.</text>
+  <text x="550" y="751" text-anchor="middle" class="audit-note">The loop itself was the discipline. The individual fixes were its output.</text>
+</svg>

@@ -1,5 +1,5 @@
 site_name: CodeGuardian
-site_description: Safety-first refactoring agent with structural understanding and independent verification.
+site_description: An autonomous code-refactoring agent that refuses to certify its own work when its evidence disagrees with its models.
 site_url: https://codeguardian.dev/
 repo_url: https://github.com/arubara2021/CodeGuardian
 repo_name: arubara2021/CodeGuardian
@@ -67,26 +67,94 @@ markdown_extensions:
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
 
+# The docs tree now carries three classes of file:
+#   1. The new narrative docs (Home through Contributing) that ship on every page.
+#   2. The legacy 00-17 technical reference files, retained verbatim under
+#      "Technical Reference" so the original design record is not lost.
+#   3. Authoring material under docs/summaries/ that documents the build
+#      history phase-by-phase. Those files are not published; they are
+#      internal notes for the maintainer.
+#
+# validation.nav.omitted_files: info silences the "page exists but is not
+# in nav" warning so that (3) does not fail the strict build. Every other
+# validation class stays at its default so that a genuine broken link or a
+# nav target pointing at a missing file still fails.
+validation:
+  nav:
+    not_found: warn
+    omitted_files: info
+  links:
+    not_found: warn
+    absolute_links: info
+    anchors: info
+
 nav:
-  - Home: 00-index.md
-  - Overview: 01-project-overview.md
-  - Goals and Non-Goals: 02-goals-non-goals-metrics.md
-  - Requirements: 03-requirements.md
-  - Architecture: 04-architecture.md
-  - Data Model: 05-data-model.md
-  - API Contracts: 06-api-contracts.md
-  - VS Code Extension Contract: 06.1-vscode-extension-contract.md
-  - Tech Stack: 07-tech-stack.md
-  - Repository Structure: 08-repository-structure.md
-  - Module Relationships: 08A-module-relationships.md
-  - Environment Setup: 09-environment-setup.md
-  - Testing, CI, and Deployment: 10-testing-cicd-deployment.md
-  - Security, Performance, Observability: 11-security-performance-observability.md
-  - Roadmap: 12-roadmap.md
-  - Risks, Assumptions, Decisions: 13-risks-assumptions-decisions.md
-  - Model Strategy: 14-model-strategy.md
-  - Verification Architecture: 15-verification-architecture.md
-  - Context Engineering: 16-context-engineering.md
+  - Home: index.md
+
+  - Getting Started:
+    - Install: getting-started/install.md
+    - Quickstart: getting-started/quickstart.md
+    - First Run: getting-started/first-run.md
+
+  - Concepts:
+    - Why This Exists: concepts/why-this-exists.md
+    - The Pipeline: concepts/the-pipeline.md
+    - Design Invariants: concepts/design-invariants.md
+    - The Audit Chain: concepts/the-audit-chain.md
+
+  - Architecture:
+    - Overview: architecture/overview.md
+    - Rust Kernel: architecture/rust-kernel.md
+    - Python Engine: architecture/python-engine.md
+    - Model Layer: architecture/model-layer.md
+    - Sandboxing: architecture/sandboxing.md
+
+  - The Audit:
+    - Overview: the-audit/README.md
+    - "Defect 01: The Missing Static Type Gate": the-audit/defect-01-mypy-gate.md
+    - "Defect 02: The Token Budget Exhaustion": the-audit/defect-02-skill-curator.md
+    - "Defect 03: The Inert Safety Net": the-audit/defect-03-tester-sandbox.md
+    - "Defect 04: The Cross-File Blast Lie": the-audit/defect-04-cross-file-blast.md
+    - "Defect 05: The Missing Eleventh Slot": the-audit/defect-05-project-test-suite.md
+    - "Defect 06: The Object Annotation Gap": the-audit/defect-06-writer-annotations.md
+    - Lessons: the-audit/lessons.md
+
+  - Decisions:
+    - "ADR-001: Provider-Agnostic Model Layer": decisions/adr-001-provider-agnostic.md
+    - "ADR-002: Deterministic Evidence Overrides Model Judgment": decisions/adr-002-deterministic-evidence.md
+    - "ADR-003: Refusal Is a First-Class Outcome": decisions/adr-003-refusal-first-class.md
+    - "ADR-004: Cross-Family Independence Enforced by the Router": decisions/adr-004-cross-family-router-enforced.md
+    - "ADR-005: Blast Scope Honest Flip": decisions/adr-005-blast-scope-honest-flip.md
+
+  - Contributing:
+    - CONTRIBUTING: contributing/CONTRIBUTING.md
+    - Development Guide: contributing/development.md
+
+  - Technical Reference:
+    # The original v1.0 documentation set, retained verbatim. Home is now
+    # index.md, and 00-index.md lives here as the archive of the original
+    # front door. Every other file is unchanged from the design that
+    # shipped before the audit.
+    - Original Index: 00-index.md
+    - Project Overview: 01-project-overview.md
+    - Goals and Non-Goals: 02-goals-non-goals-metrics.md
+    - Requirements: 03-requirements.md
+    - Architecture: 04-architecture.md
+    - Data Model: 05-data-model.md
+    - API Contracts: 06-api-contracts.md
+    - VS Code Extension Contract: 06.1-vscode-extension-contract.md
+    - Tech Stack: 07-tech-stack.md
+    - Repository Structure: 08-repository-structure.md
+    - Module Relationships: 08A-module-relationships.md
+    - Environment Setup: 09-environment-setup.md
+    - Testing, CI, and Deployment: 10-testing-cicd-deployment.md
+    - Security, Performance, Observability: 11-security-performance-observability.md
+    - Roadmap: 12-roadmap.md
+    - Risks, Assumptions, Decisions: 13-risks-assumptions-decisions.md
+    - Model Strategy: 14-model-strategy.md
+    - Verification Architecture: 15-verification-architecture.md
+    - Context Engineering: 16-context-engineering.md
+    - Auto-Propose: 17-auto-propose.md
 
 extra:
   social:

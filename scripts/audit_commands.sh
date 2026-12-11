@@ -98,7 +98,7 @@ t S3 2 20s cg state run-nope --json
 
 echo "== S9 audit =="
 t A1 0 40s cg audit
-[ -n "$RID" ] && t A2 0 40s cg audit "$RID"
+[ -n "$TID" ] && t A2 0 40s cg audit "$TID"
 t A3 1 40s cg audit run-nope
 j A4 cg audit --json
 

@@ -1,0 +1,246 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-labelledby="veto-title veto-desc">
+  <title id="veto-title">The pre-scan veto in action</title>
+  <desc id="veto-desc">Four stages from the run-3451b2d2734f artifact. Stage 1 is the deterministic pre-scan producing test_result FAIL and blind_prediction fail. Stage 2 is the model's informed verdict pass with confidence 0.95. Stage 3 is the veto check where pre_scan_conflict evaluates true. Stage 4 is the final verdict uncertain, with the reason string from the artifact verbatim.</desc>
+
+  <defs>
+
+    <radialGradient id="v-ambient" cx="50%" cy="-8%" r="85%">
+      <stop offset="0%" stop-color="#E0F2FE" stop-opacity="0.45" />
+      <stop offset="48%" stop-color="#F5F3FF" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#FAFAFC" stop-opacity="0" />
+    </radialGradient>
+
+    <pattern id="v-dotgrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#0F172A" opacity="0.055" />
+    </pattern>
+
+
+    <linearGradient id="v-spectrum" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0284C7" stop-opacity="0" />
+      <stop offset="20%" stop-color="#0284C7" stop-opacity="0.85" />
+      <stop offset="52%" stop-color="#7C3AED" stop-opacity="0.85" />
+      <stop offset="82%" stop-color="#D97706" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#D97706" stop-opacity="0" />
+    </linearGradient>
+
+
+    <linearGradient id="v-rail-1-2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#7C3AED" />
+    </linearGradient>
+    <linearGradient id="v-rail-2-3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7C3AED" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+
+
+    <linearGradient id="v-final-surface" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFDF7" />
+      <stop offset="100%" stop-color="#FEF6E4" />
+    </linearGradient>
+
+
+    <filter id="v-card-shadow" x="-6%" y="-12%" width="112%" height="132%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.04" />
+      <feDropShadow dx="0" dy="6" stdDeviation="14" flood-color="#0F172A" flood-opacity="0.055" />
+    </filter>
+
+    <filter id="v-final-glow" x="-6%" y="-12%" width="112%" height="132%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#D97706" flood-opacity="0.08" />
+      <feDropShadow dx="0" dy="8" stdDeviation="18" flood-color="#D97706" flood-opacity="0.10" />
+    </filter>
+
+
+    <clipPath id="clip-s1"><rect x="172" y="102" width="988" height="124" rx="12" /></clipPath>
+    <clipPath id="clip-s2"><rect x="172" y="242" width="988" height="98" rx="12" /></clipPath>
+    <clipPath id="clip-s3"><rect x="172" y="356" width="988" height="104" rx="12" /></clipPath>
+    <clipPath id="clip-s4"><rect x="172" y="476" width="988" height="172" rx="12" /></clipPath>
+
+
+    <marker id="v-arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#7C3AED" />
+    </marker>
+    <marker id="v-arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#D97706" />
+    </marker>
+  </defs>
+
+  <style>
+    .v-title         { font: 700 25px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #09090B; letter-spacing: -0.5px; }
+    .v-subtitle      { font: 400 13.5px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #52525B; }
+    .v-stage-label   { font: 700 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #334155; letter-spacing: 1.4px; }
+    .v-step-num      { font: 700 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; }
+    .v-key           { font: 500 13px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #64748B; }
+    .v-val           { font: 500 13px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0F172A; }
+    .v-val-ok        { font: 600 13px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #047857; }
+    .v-val-bad       { font: 600 13px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #B91C1C; }
+    .v-val-warn      { font: 600 13px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #B45309; }
+    .v-ann           { font: 500 12.5px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #92400E; }
+    .v-footer        { font: 500 11.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #64748B; }
+
+    .v-card          { fill: #FFFFFF; stroke: #E2E8F0; stroke-width: 1; }
+    .v-card-final    { fill: url(#v-final-surface); stroke: #D97706; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .v-card-divider  { stroke: #F1F5F9; stroke-width: 1; }
+    .v-bridge        { stroke: #CBD5E1; stroke-width: 1.25; }
+
+    .v-badge-text    { font: 700 10px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; letter-spacing: 0.9px; }
+    .v-badge-det     { fill: #0369A1; }
+    .v-badge-mod     { fill: #6D28D9; }
+    .v-badge-warn    { fill: #B45309; }
+  </style>
+
+
+  <rect width="1280" height="720" rx="16" fill="#FAFAFC" />
+  <rect width="1280" height="720" rx="16" fill="url(#v-ambient)" />
+  <rect width="1280" height="720" rx="16" fill="url(#v-dotgrid)" />
+  <rect x="0.5" y="0.5" width="1279" height="719" rx="15.5" fill="none" stroke="#E2E8F0" />
+  <rect x="120" y="0" width="1040" height="3" rx="1.5" fill="url(#v-spectrum)" />
+
+
+  <text x="120" y="48" class="v-title">The pre-scan veto in action</text>
+  <text x="120" y="71" class="v-subtitle">Deterministic evidence overrides model judgment — verbatim from run-3451b2d2734f</text>
+  <line x1="120" y1="86" x2="1160" y2="86" stroke="#E2E8F0" stroke-width="1" />
+
+
+  <line x1="136" y1="181" x2="136" y2="270" stroke="url(#v-rail-1-2)" stroke-width="2" marker-end="url(#v-arrow-purple)" />
+  <line x1="136" y1="308" x2="136" y2="387" stroke="url(#v-rail-2-3)" stroke-width="2" marker-end="url(#v-arrow-amber)" />
+  <line x1="136" y1="425" x2="136" y2="541" stroke="#D97706" stroke-width="2" marker-end="url(#v-arrow-amber)" />
+
+
+  <line x1="152" y1="164" x2="172" y2="164" class="v-bridge" />
+  <line x1="152" y1="291" x2="172" y2="291" class="v-bridge" />
+  <line x1="152" y1="408" x2="172" y2="408" class="v-bridge" />
+  <line x1="152" y1="562" x2="172" y2="562" stroke="#F59E0B" stroke-width="1.25" />
+
+
+
+  <circle cx="136" cy="164" r="19" fill="#E0F2FE" opacity="0.65" />
+  <circle cx="136" cy="164" r="15" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.75" />
+  <text x="136" y="168" text-anchor="middle" class="v-step-num" fill="#0369A1">01</text>
+
+
+  <circle cx="136" cy="291" r="19" fill="#EDE9FE" opacity="0.75" />
+  <circle cx="136" cy="291" r="15" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.75" />
+  <text x="136" y="295" text-anchor="middle" class="v-step-num" fill="#6D28D9">02</text>
+
+
+  <circle cx="136" cy="408" r="19" fill="#FEF3C7" opacity="0.85" />
+  <circle cx="136" cy="408" r="15" fill="#FFFFFF" stroke="#D97706" stroke-width="1.75" />
+  <text x="136" y="412" text-anchor="middle" class="v-step-num" fill="#B45309">03</text>
+
+
+  <circle cx="136" cy="562" r="20" fill="#FDE68A" opacity="0.7" />
+  <circle cx="136" cy="562" r="15" fill="#D97706" />
+  <text x="136" y="566" text-anchor="middle" class="v-step-num" fill="#FFFFFF">04</text>
+
+
+  <g filter="url(#v-card-shadow)">
+    <rect class="v-card" x="172" y="102" width="988" height="124" rx="12" />
+  </g>
+  <g clip-path="url(#clip-s1)">
+    <rect x="172" y="102" width="4.5" height="124" fill="#0284C7" />
+  </g>
+
+  <text x="196" y="124" class="v-stage-label">STAGE 1 · DETERMINISTIC PRE-SCAN</text>
+  <rect x="1020" y="109" width="122" height="22" rx="11" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1" />
+  <circle cx="1033" cy="120" r="3" fill="#0284C7" />
+  <text x="1087" y="123.5" text-anchor="middle" class="v-badge-text v-badge-det">DETERMINISTIC</text>
+  <line x1="196" y1="137" x2="1142" y2="137" class="v-card-divider" />
+
+
+  <text x="196" y="159" class="v-key">test_result:</text>
+  <rect x="354" y="143" width="404" height="22" rx="5" fill="#FEF2F2" stroke="#FECACA" stroke-width="1" />
+  <text x="362" y="158.5" class="v-val-bad">"FAIL: /usr/bin/python3: No module named pytest\n"</text>
+
+  <text x="196" y="185" class="v-key">diff_stats:</text>
+  <text x="362" y="185" class="v-val">+1 −1 across 1 hunk in 1 file (calc.py)</text>
+
+  <text x="196" y="211" class="v-key">blind_prediction:</text>
+  <rect x="354" y="195" width="64" height="22" rx="5" fill="#FEF2F2" stroke="#FECACA" stroke-width="1" />
+  <text x="362" y="210.5" class="v-val-bad">"fail"</text>
+
+
+  <g filter="url(#v-card-shadow)">
+    <rect class="v-card" x="172" y="242" width="988" height="98" rx="12" />
+  </g>
+  <g clip-path="url(#clip-s2)">
+    <rect x="172" y="242" width="4.5" height="98" fill="#7C3AED" />
+  </g>
+
+  <text x="196" y="264" class="v-stage-label">STAGE 2 · MODEL VERDICT (INFORMED)</text>
+  <rect x="1068" y="249" width="74" height="22" rx="11" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1" />
+  <circle cx="1081" cy="260" r="3" fill="#7C3AED" />
+  <text x="1111" y="263.5" text-anchor="middle" class="v-badge-text v-badge-mod">MODEL</text>
+  <line x1="196" y1="277" x2="1142" y2="277" class="v-card-divider" />
+
+
+  <text x="196" y="299" class="v-key">verdict:</text>
+  <rect x="354" y="283" width="64" height="22" rx="5" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1" />
+  <text x="362" y="298.5" class="v-val-ok">"pass"</text>
+
+  <text x="468" y="299" class="v-key">confidence:</text>
+  <text x="564" y="299" class="v-val">0.95</text>
+  <rect x="608" y="291" width="68" height="6" rx="3" fill="#EDE9FE" />
+  <rect x="608" y="291" width="64.6" height="6" rx="3" fill="#7C3AED" />
+
+  <text x="196" y="325" class="v-key">informed_verdict:</text>
+  <rect x="354" y="309" width="64" height="22" rx="5" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1" />
+  <text x="362" y="324.5" class="v-val-ok">"pass"</text>
+
+
+  <g filter="url(#v-card-shadow)">
+    <rect class="v-card" x="172" y="356" width="988" height="104" rx="12" />
+  </g>
+  <g clip-path="url(#clip-s3)">
+    <rect x="172" y="356" width="4.5" height="104" fill="#D97706" />
+  </g>
+
+  <text x="196" y="378" class="v-stage-label">STAGE 3 · VETO CHECK</text>
+  <rect x="1020" y="363" width="122" height="22" rx="11" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1" />
+  <circle cx="1033" cy="374" r="3" fill="#D97706" />
+  <text x="1087" y="377.5" text-anchor="middle" class="v-badge-text v-badge-warn">DETERMINISTIC</text>
+  <line x1="196" y1="391" x2="1142" y2="391" class="v-card-divider" />
+
+
+  <text x="196" y="415" class="v-key">pre_scan_conflict =</text>
+  <rect x="354" y="399" width="474" height="22" rx="5" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+  <text x="362" y="414.5" class="v-val">(verdict == "pass") AND (test_result starts with "FAIL")</text>
+
+  <text x="336" y="443" class="v-key">=</text>
+  <rect x="354" y="427" width="48" height="22" rx="5" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1" />
+  <text x="362" y="442.5" class="v-val-warn">true</text>
+
+
+  <g filter="url(#v-final-glow)">
+    <rect class="v-card-final" x="172" y="476" width="988" height="172" rx="12" />
+  </g>
+  <g clip-path="url(#clip-s4)">
+    <rect x="172" y="476" width="4.5" height="172" fill="#D97706" />
+  </g>
+
+  <text x="196" y="498" class="v-stage-label">STAGE 4 · FINAL VERDICT</text>
+  <rect x="1028" y="483" width="114" height="22" rx="11" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1" />
+  <circle cx="1041" cy="494" r="3" fill="#D97706" />
+  <text x="1091" y="497.5" text-anchor="middle" class="v-badge-text v-badge-warn">DOWNGRADED</text>
+  <line x1="196" y1="511" x2="1142" y2="511" stroke="#FDE68A" stroke-width="1" />
+
+
+  <text x="196" y="534" class="v-key">verdict:</text>
+  <rect x="354" y="518" width="104" height="22" rx="5" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1" />
+  <text x="362" y="533.5" class="v-val-warn">"uncertain"</text>
+
+  <text x="196" y="560" class="v-key">reason:</text>
+  <text x="362" y="560" class="v-val">"deterministic pre-scan contradicted the model's pass</text>
+  <text x="362" y="581" class="v-val">verdict; downgraded to uncertain"</text>
+
+
+  <rect x="196" y="598" width="946" height="36" rx="8" fill="#FEF3C7" fill-opacity="0.65" stroke="#FCD34D" stroke-width="1" />
+  <circle cx="215" cy="616" r="7" fill="none" stroke="#B45309" stroke-width="1.4" />
+  <line x1="215" y1="612.5" x2="215" y2="616.5" stroke="#B45309" stroke-width="1.5" stroke-linecap="round" />
+  <circle cx="215" cy="619.5" r="0.9" fill="#B45309" />
+  <text x="230" y="620" class="v-ann">pass → uncertain. The candidate that would have been certified as clean is now flagged for human review.</text>
+
+
+  <line x1="120" y1="668" x2="1160" y2="668" stroke="#E2E8F0" stroke-width="1" />
+  <text x="640" y="692" text-anchor="middle" class="v-footer">source: verifier_correctness.json · run-3451b2d2734f</text>
+</svg>

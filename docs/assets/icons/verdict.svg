@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-labelledby="verd-title verd-desc">
+  <title id="verd-title">Verdict</title>
+  <desc id="verd-desc">A shield with a checkmark, with three small dots above it in emerald, amber, and red representing pass, uncertain, and fail.</desc>
+
+  <defs>
+
+    <linearGradient id="verd-badge-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#F7FEF9" />
+      <stop offset="100%" stop-color="#DCFCE7" />
+    </linearGradient>
+
+
+    <linearGradient id="verd-badge-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A7F3D0" />
+      <stop offset="100%" stop-color="#6EE7B7" />
+    </linearGradient>
+
+
+    <radialGradient id="verd-core-glow" cx="50%" cy="56%" r="46%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
+    </radialGradient>
+
+
+    <linearGradient id="verd-shield-fill" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="48%" stop-color="#059669" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+
+
+    <linearGradient id="verd-check-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#059669" />
+      <stop offset="100%" stop-color="#065F46" />
+    </linearGradient>
+
+
+    <filter id="verd-shield-shadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#047857" flood-opacity="0.24" />
+    </filter>
+  </defs>
+
+
+  <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#verd-badge-bg)" stroke="url(#verd-badge-stroke)" stroke-width="1.25" />
+  <rect x="3.25" y="3.25" width="41.5" height="41.5" rx="10.75" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="1" />
+
+
+  <g stroke="#059669" stroke-opacity="0.26" stroke-width="1" stroke-linecap="round" fill="none">
+    <path d="M7.5 10.5 V7.5 H10.5" />
+    <path d="M40.5 10.5 V7.5 H37.5" />
+    <path d="M7.5 37.5 V40.5 H10.5" />
+    <path d="M40.5 37.5 V40.5 H37.5" />
+  </g>
+
+
+  <circle cx="24" cy="24" r="18.2" fill="none" stroke="#059669" stroke-opacity="0.15" stroke-width="1" stroke-dasharray="1.8 2.8" />
+
+
+  <circle cx="24" cy="27.5" r="14.5" fill="url(#verd-core-glow)" />
+
+
+  <path d="M 15 10.8 Q 24 8.2 33 10.8" fill="none" stroke="#94A3B8" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="1.5 1.8" stroke-linecap="round" />
+
+
+  <g>
+    <circle cx="15" cy="10.8" r="3.1" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="0.9" />
+    <circle cx="15" cy="10.8" r="2.1" fill="#10B981" stroke="#047857" stroke-width="0.65" />
+    <circle cx="14.4" cy="10.2" r="0.6" fill="#FFFFFF" fill-opacity="0.8" />
+  </g>
+
+
+  <g>
+    <circle cx="24" cy="9.2" r="3.1" fill="#FFFFFF" stroke="#FDE68A" stroke-width="0.9" />
+    <circle cx="24" cy="9.2" r="2.1" fill="#F59E0B" stroke="#B45309" stroke-width="0.65" />
+    <circle cx="23.4" cy="8.6" r="0.6" fill="#FFFFFF" fill-opacity="0.8" />
+  </g>
+
+
+  <g>
+    <circle cx="33" cy="10.8" r="3.1" fill="#FFFFFF" stroke="#FECACA" stroke-width="0.9" />
+    <circle cx="33" cy="10.8" r="2.1" fill="#F87171" stroke="#B91C1C" stroke-width="0.65" />
+    <circle cx="32.4" cy="10.2" r="0.6" fill="#FFFFFF" fill-opacity="0.8" />
+  </g>
+
+
+  <g filter="url(#verd-shield-shadow)">
+    <path d="M 24 14.5 L 35.5 18.6 L 35.5 27.4 C 35.5 34.0 30.2 38.8 24 41.2 C 17.8 38.8 12.5 34.0 12.5 27.4 L 12.5 18.6 Z" fill="url(#verd-shield-fill)" stroke="#047857" stroke-width="1.15" stroke-linejoin="round" />
+  </g>
+
+
+  <path d="M 24 15.65 L 34.4 19.35 L 34.4 27.3 C 34.4 33.3 29.6 37.75 24 40.0 C 18.4 37.75 13.6 33.3 13.6 27.3 L 13.6 19.35 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="0.85" stroke-linejoin="round" />
+
+
+  <path d="M 24 17.5 L 32.8 20.65 L 32.8 27.25 C 32.8 32.35 28.7 36.15 24 38.1 C 19.3 36.15 15.2 32.35 15.2 27.25 L 15.2 20.65 Z" fill="#FFFFFF" stroke="#047857" stroke-width="1.1" stroke-linejoin="round" />
+
+
+  <path d="M 24 18.55 L 31.85 21.35 L 31.85 27.2 C 31.85 31.75 28.2 35.15 24 36.95 C 19.8 35.15 16.15 31.75 16.15 27.2 L 16.15 21.35 Z" fill="#ECFDF5" fill-opacity="0.75" />
+
+
+  <polyline points="19.2,27.6 22.5,31.0 29.2,23.8" fill="none" stroke="url(#verd-check-grad)" stroke-width="2.65" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-labelledby="ref-title ref-desc">
+  <title id="ref-title">Refusal</title>
+  <desc id="ref-desc">A circle with a horizontal bar through it, representing a valid refusal outcome.</desc>
+
+  <defs>
+
+    <linearGradient id="ref-badge-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#FFFBFB" />
+      <stop offset="100%" stop-color="#FEE2E2" />
+    </linearGradient>
+
+
+    <linearGradient id="ref-badge-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FECACA" />
+      <stop offset="100%" stop-color="#FCA5A5" />
+    </linearGradient>
+
+
+    <radialGradient id="ref-core-glow" cx="50%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#EF4444" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#EF4444" stop-opacity="0" />
+    </radialGradient>
+
+
+    <linearGradient id="ref-ring-fill" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#F87171" />
+      <stop offset="48%" stop-color="#DC2626" />
+      <stop offset="100%" stop-color="#991B1B" />
+    </linearGradient>
+
+
+    <linearGradient id="ref-bar-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DC2626" />
+      <stop offset="100%" stop-color="#991B1B" />
+    </linearGradient>
+
+
+    <filter id="ref-shadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#991B1B" flood-opacity="0.24" />
+    </filter>
+  </defs>
+
+
+  <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#ref-badge-bg)" stroke="url(#ref-badge-stroke)" stroke-width="1.25" />
+  <rect x="3.25" y="3.25" width="41.5" height="41.5" rx="10.75" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="1" />
+
+
+  <g stroke="#DC2626" stroke-opacity="0.26" stroke-width="1" stroke-linecap="round" fill="none">
+    <path d="M7.5 10.5 V7.5 H10.5" />
+    <path d="M40.5 10.5 V7.5 H37.5" />
+    <path d="M7.5 37.5 V40.5 H10.5" />
+    <path d="M40.5 37.5 V40.5 H37.5" />
+  </g>
+
+
+  <circle cx="24" cy="24" r="18.2" fill="none" stroke="#DC2626" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="1.8 2.8" />
+
+
+  <circle cx="24" cy="24" r="15.5" fill="url(#ref-core-glow)" />
+
+
+  <g filter="url(#ref-shadow)">
+    <circle cx="24" cy="24" r="14" fill="url(#ref-ring-fill)" stroke="#991B1B" stroke-width="1.15" />
+  </g>
+
+
+  <circle cx="24" cy="24" r="12.9" fill="none" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="0.85" />
+
+
+  <circle cx="24" cy="24" r="9.8" fill="#FFFFFF" stroke="#991B1B" stroke-width="1.15" />
+
+
+  <circle cx="24" cy="24" r="8.8" fill="#FEF2F2" fill-opacity="0.8" />
+
+
+  <g stroke="#DC2626" stroke-opacity="0.35" stroke-width="1" stroke-linecap="round">
+    <line x1="24" y1="15.4" x2="24" y2="16.7" />
+    <line x1="24" y1="31.3" x2="24" y2="32.6" />
+  </g>
+
+
+  <rect x="16.5" y="21.9" width="15" height="4.2" rx="2.1" fill="url(#ref-bar-grad)" />
+  <line x1="18.2" y1="22.85" x2="29.8" y2="22.85" stroke="#FCA5A5" stroke-opacity="0.55" stroke-width="0.7" stroke-linecap="round" />
+</svg>

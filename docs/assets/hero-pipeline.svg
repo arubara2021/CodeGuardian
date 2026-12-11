@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 600" width="1280" height="600" role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">The CodeGuardian eleven-slot pipeline</title>
+  <desc id="hero-desc">Eleven stages grouped in three rows: Discovery and Synthesis (recon, blast, analyst, tester, writer, sandbox_verify), Independent Verification (three cross-family verifiers), and Output (skill_curator, project_test_suite). Deterministic stages in cyan, model-backed stages in violet, cross-family verifiers in emerald. Every stage is gated.</desc>
+
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="-10%" r="90%">
+      <stop offset="0%" stop-color="#EEF2F7" stop-opacity="1"/>
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dotgrid" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="1.2" cy="1.2" r="1.2" fill="#0F172A" opacity="0.05"/>
+    </pattern>
+    <linearGradient id="topline" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0891B2" stop-opacity="0"/>
+      <stop offset="30%" stop-color="#0891B2" stop-opacity="0.6"/>
+      <stop offset="55%" stop-color="#7C3AED" stop-opacity="0.6"/>
+      <stop offset="80%" stop-color="#059669" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#059669" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="fillDet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ECFEFF"/>
+      <stop offset="100%" stop-color="#CFFAFE"/>
+    </linearGradient>
+    <linearGradient id="fillMod" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F5F3FF"/>
+      <stop offset="100%" stop-color="#EDE9FE"/>
+    </linearGradient>
+    <linearGradient id="fillVer" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ECFDF5"/>
+      <stop offset="100%" stop-color="#D1FAE5"/>
+    </linearGradient>
+
+    <linearGradient id="barDet" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#06B6D4"/><stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="barMod" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8B5CF6"/><stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+    <linearGradient id="barVer" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+
+    <filter id="cardShadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#0F172A" flood-opacity="0.12"/>
+    </filter>
+    <filter id="softBlur" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#64748B"/>
+    </marker>
+    <marker id="arrow-gate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#D97706"/>
+    </marker>
+  </defs>
+
+  <style>
+    .hero-title { font: 700 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0F172A; letter-spacing: -0.3px; }
+    .hero-sub   { font: 400 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #64748B; }
+    .row-label  { font: 600 11px "SF Mono", Menlo, Consolas, monospace; fill: #64748B; letter-spacing: 2.5px; }
+    .slot-name  { font: 600 14px "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0F172A; }
+    .slot-kind  { font: 400 10.5px "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #475569; }
+    .legend     { font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #475569; }
+    .gate-label { font: 500 11px "SF Mono", Menlo, Consolas, monospace; fill: #B45309; }
+    .edge       { stroke: #64748B; stroke-width: 1.6; fill: none; }
+    .edge-gate  { stroke: #D97706; stroke-width: 1.6; fill: none; stroke-dasharray: 6 4; stroke-linecap: round; }
+    .card-det   { fill: url(#fillDet); stroke: #0891B2; stroke-opacity: 0.45; }
+    .card-mod   { fill: url(#fillMod); stroke: #7C3AED; stroke-opacity: 0.4; }
+    .card-ver   { fill: url(#fillVer); stroke: #059669; stroke-opacity: 0.45; }
+  </style>
+
+  <!-- Background -->
+  <rect width="1280" height="600" rx="16" fill="#FFFFFF"/>
+  <rect width="1280" height="600" rx="16" fill="url(#bgGlow)"/>
+  <rect width="1280" height="600" rx="16" fill="url(#dotgrid)"/>
+  <rect x="1" y="1" width="1278" height="598" rx="15" fill="none" stroke="#0F172A" stroke-opacity="0.08"/>
+  <rect x="140" y="1" width="1000" height="2" fill="url(#topline)"/>
+
+  <!-- Title -->
+  <text x="640" y="50" text-anchor="middle" class="hero-title">The eleven-slot pipeline</text>
+  <text x="640" y="74" text-anchor="middle" class="hero-sub">Deterministic evidence at both ends. Three cross-family verifiers in the middle. Every slot is gated.</text>
+
+  <!-- Row 1 label -->
+  <circle cx="86" cy="114" r="3" fill="#0891B2"/>
+  <text x="98" y="118" class="row-label">DISCOVERY + SYNTHESIS</text>
+
+  <!-- Row 1 cards -->
+  <g filter="url(#cardShadow)">
+    <rect class="card-det" x="145" y="135" width="150" height="62" rx="10"/>
+    <rect class="card-det" x="313" y="135" width="150" height="62" rx="10"/>
+    <rect class="card-mod" x="481" y="135" width="150" height="62" rx="10"/>
+    <rect class="card-mod" x="649" y="135" width="150" height="62" rx="10"/>
+    <rect class="card-mod" x="817" y="135" width="150" height="62" rx="10"/>
+    <rect class="card-det" x="985" y="135" width="150" height="62" rx="10"/>
+  </g>
+  <rect x="157" y="135" width="126" height="2.5" rx="1.25" fill="url(#barDet)"/>
+  <rect x="325" y="135" width="126" height="2.5" rx="1.25" fill="url(#barDet)"/>
+  <rect x="493" y="135" width="126" height="2.5" rx="1.25" fill="url(#barMod)"/>
+  <rect x="661" y="135" width="126" height="2.5" rx="1.25" fill="url(#barMod)"/>
+  <rect x="829" y="135" width="126" height="2.5" rx="1.25" fill="url(#barMod)"/>
+  <rect x="997" y="135" width="126" height="2.5" rx="1.25" fill="url(#barDet)"/>
+
+  <text x="220" y="162" text-anchor="middle" class="slot-name">recon</text>
+  <text x="220" y="181" text-anchor="middle" class="slot-kind">rust · deterministic</text>
+  <text x="388" y="162" text-anchor="middle" class="slot-name">blast</text>
+  <text x="388" y="181" text-anchor="middle" class="slot-kind">rust · deterministic</text>
+  <text x="556" y="162" text-anchor="middle" class="slot-name">analyst</text>
+  <text x="556" y="181" text-anchor="middle" class="slot-kind">model · reasoning</text>
+  <text x="724" y="162" text-anchor="middle" class="slot-name">tester</text>
+  <text x="724" y="181" text-anchor="middle" class="slot-kind">model · coding</text>
+  <text x="892" y="162" text-anchor="middle" class="slot-name">writer</text>
+  <text x="892" y="181" text-anchor="middle" class="slot-kind">model · frontier</text>
+  <text x="1060" y="162" text-anchor="middle" class="slot-name">sandbox_verify</text>
+  <text x="1060" y="181" text-anchor="middle" class="slot-kind">rust · sandbox</text>
+
+  <!-- Row 1 arrows -->
+  <line class="edge" x1="297" y1="166" x2="309" y2="166" marker-end="url(#arrow)"/>
+  <line class="edge" x1="465" y1="166" x2="477" y2="166" marker-end="url(#arrow)"/>
+  <line class="edge" x1="633" y1="166" x2="645" y2="166" marker-end="url(#arrow)"/>
+  <line class="edge" x1="801" y1="166" x2="813" y2="166" marker-end="url(#arrow)"/>
+  <line class="edge" x1="969" y1="166" x2="981" y2="166" marker-end="url(#arrow)"/>
+
+  <!-- Gate path -->
+  <path class="edge-gate" d="M 1060 197 L 1060 227 Q 1060 235 1052 235 L 648 235 Q 640 235 640 243 L 640 277" marker-end="url(#arrow-gate)"/>
+  <rect x="762" y="222" width="176" height="24" rx="12" fill="#FFFFFF" stroke="#D97706" stroke-opacity="0.45"/>
+  <text x="850" y="238" text-anchor="middle" class="gate-label">gated: diff must exist</text>
+
+  <!-- Row 2 label -->
+  <circle cx="86" cy="268" r="3" fill="#059669"/>
+  <text x="98" y="272" class="row-label">INDEPENDENT VERIFICATION</text>
+
+  <!-- verifier ambient glow -->
+  <g filter="url(#softBlur)" opacity="0.18">
+    <rect x="285" y="285" width="210" height="62" rx="10" fill="#10B981"/>
+    <rect x="535" y="285" width="210" height="62" rx="10" fill="#10B981"/>
+    <rect x="785" y="285" width="210" height="62" rx="10" fill="#10B981"/>
+  </g>
+
+  <g filter="url(#cardShadow)">
+    <rect class="card-ver" x="285" y="285" width="210" height="62" rx="10"/>
+    <rect class="card-ver" x="535" y="285" width="210" height="62" rx="10"/>
+    <rect class="card-ver" x="785" y="285" width="210" height="62" rx="10"/>
+  </g>
+  <rect x="297" y="285" width="186" height="2.5" rx="1.25" fill="url(#barVer)"/>
+  <rect x="547" y="285" width="186" height="2.5" rx="1.25" fill="url(#barVer)"/>
+  <rect x="797" y="285" width="186" height="2.5" rx="1.25" fill="url(#barVer)"/>
+
+  <text x="390" y="312" text-anchor="middle" class="slot-name">verifier_correctness</text>
+  <text x="390" y="331" text-anchor="middle" class="slot-kind">model · pre-scan + verdict</text>
+  <text x="640" y="312" text-anchor="middle" class="slot-name">verifier_security</text>
+  <text x="640" y="331" text-anchor="middle" class="slot-kind">model · taint + scanner</text>
+  <text x="890" y="312" text-anchor="middle" class="slot-name">verifier_contract</text>
+  <text x="890" y="331" text-anchor="middle" class="slot-kind">model · assertion check</text>
+
+  <!-- Row 2 to Row 3 -->
+  <path class="edge" d="M 640 349 L 640 387 Q 640 395 632 395 L 523 395 Q 515 395 515 403 L 515 424" marker-end="url(#arrow)"/>
+
+  <!-- Row 3 label -->
+  <circle cx="86" cy="412" r="3" fill="#7C3AED"/>
+  <text x="98" y="416" class="row-label">OUTPUT</text>
+
+  <g filter="url(#cardShadow)">
+    <rect class="card-mod" x="410" y="430" width="210" height="62" rx="10"/>
+    <rect class="card-det" x="660" y="430" width="210" height="62" rx="10"/>
+  </g>
+  <rect x="422" y="430" width="186" height="2.5" rx="1.25" fill="url(#barMod)"/>
+  <rect x="672" y="430" width="186" height="2.5" rx="1.25" fill="url(#barDet)"/>
+
+  <text x="515" y="457" text-anchor="middle" class="slot-name">skill_curator</text>
+  <text x="515" y="476" text-anchor="middle" class="slot-kind">model · optional</text>
+  <text x="765" y="457" text-anchor="middle" class="slot-name">project_test_suite</text>
+  <text x="765" y="476" text-anchor="middle" class="slot-kind">rust · baseline health</text>
+
+  <line class="edge" x1="622" y1="461" x2="656" y2="461" marker-end="url(#arrow)"/>
+
+  <!-- Legend -->
+  <line x1="140" y1="524" x2="1140" y2="524" stroke="#0F172A" stroke-opacity="0.08"/>
+  <g transform="translate(160, 545)">
+    <rect x="0" y="0" width="24" height="16" rx="4" fill="url(#fillDet)" stroke="#0891B2" stroke-opacity="0.5"/>
+    <rect x="3" y="0" width="18" height="2" rx="1" fill="url(#barDet)"/>
+    <text x="34" y="13" class="legend">Deterministic (Rust)</text>
+
+    <rect x="200" y="0" width="24" height="16" rx="4" fill="url(#fillMod)" stroke="#7C3AED" stroke-opacity="0.5"/>
+    <rect x="203" y="0" width="18" height="2" rx="1" fill="url(#barMod)"/>
+    <text x="234" y="13" class="legend">Model-backed</text>
+
+    <rect x="380" y="0" width="24" height="16" rx="4" fill="url(#fillVer)" stroke="#059669" stroke-opacity="0.5"/>
+    <rect x="383" y="0" width="18" height="2" rx="1" fill="url(#barVer)"/>
+    <text x="414" y="13" class="legend">Cross-family verifier</text>
+
+    <line x1="600" y1="8" x2="628" y2="8" class="edge-gate" marker-end="url(#arrow-gate)"/>
+    <text x="640" y="13" class="legend">Gate</text>
+  </g>
+</svg>

@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-labelledby="det-title det-desc">
+  <title id="det-title">Deterministic stage</title>
+  <desc id="det-desc">A gear symbol representing deterministic execution in the Rust kernel.</desc>
+
+  <defs>
+
+    <linearGradient id="det-badge-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#F8FCFF" />
+      <stop offset="100%" stop-color="#E0F2FE" />
+    </linearGradient>
+
+
+    <linearGradient id="det-badge-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BAE6FD" />
+      <stop offset="100%" stop-color="#7DD3FC" />
+    </linearGradient>
+
+
+    <linearGradient id="det-gear-fill" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#22D3EE" />
+      <stop offset="48%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#0369A1" />
+    </linearGradient>
+
+
+    <linearGradient id="det-hub-fill" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+
+
+    <filter id="det-gear-shadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#0369A1" flood-opacity="0.24" />
+    </filter>
+  </defs>
+
+
+  <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#det-badge-bg)" stroke="url(#det-badge-stroke)" stroke-width="1.25" />
+  <rect x="3.25" y="3.25" width="41.5" height="41.5" rx="10.75" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="1" />
+
+
+  <g stroke="#0284C7" stroke-opacity="0.28" stroke-width="1" stroke-linecap="round" fill="none">
+    <path d="M7.5 10.5 V7.5 H10.5" />
+    <path d="M40.5 10.5 V7.5 H37.5" />
+    <path d="M7.5 37.5 V40.5 H10.5" />
+    <path d="M40.5 37.5 V40.5 H37.5" />
+  </g>
+
+
+  <circle cx="24" cy="24" r="18.2" fill="none" stroke="#0284C7" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="1.8 2.8" />
+
+
+  <g filter="url(#det-gear-shadow)">
+    <path d="M 35.56 21.65 L 39.33 21.71 L 39.33 26.29 L 35.56 26.35
+             A 11.8 11.8 0 0 1 33.84 30.51
+             L 36.46 33.22 L 33.22 36.46 L 30.51 33.84
+             A 11.8 11.8 0 0 1 26.35 35.56
+             L 26.29 39.33 L 21.71 39.33 L 21.65 35.56
+             A 11.8 11.8 0 0 1 17.49 33.84
+             L 14.78 36.46 L 11.54 33.22 L 14.16 30.51
+             A 11.8 11.8 0 0 1 12.44 26.35
+             L 8.67 26.29 L 8.67 21.71 L 12.44 21.65
+             A 11.8 11.8 0 0 1 14.16 17.49
+             L 11.54 14.78 L 14.78 11.54 L 17.49 14.16
+             A 11.8 11.8 0 0 1 21.65 12.44
+             L 21.71 8.67 L 26.29 8.67 L 26.35 12.44
+             A 11.8 11.8 0 0 1 30.51 14.16
+             L 33.22 11.54 L 36.46 14.78 L 33.84 17.49
+             A 11.8 11.8 0 0 1 35.56 21.65 Z" fill="url(#det-gear-fill)" stroke="#0369A1" stroke-width="1.15" stroke-linejoin="round" />
+  </g>
+
+
+  <circle cx="24" cy="24" r="9.8" fill="none" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="0.9" />
+
+
+  <circle cx="24" cy="24" r="7.2" fill="#FFFFFF" stroke="#0369A1" stroke-width="1.25" />
+
+
+  <g stroke="#0284C7" stroke-opacity="0.45" stroke-width="1.1" stroke-linecap="round">
+    <line x1="24" y1="18.2" x2="24" y2="19.5" />
+    <line x1="24" y1="28.5" x2="24" y2="29.8" />
+    <line x1="18.2" y1="24" x2="19.5" y2="24" />
+    <line x1="28.5" y1="24" x2="29.8" y2="24" />
+  </g>
+
+
+  <circle cx="24" cy="24" r="3.1" fill="url(#det-hub-fill)" />
+  <circle cx="23.1" cy="23.1" r="0.95" fill="#E0F2FE" />
+</svg>

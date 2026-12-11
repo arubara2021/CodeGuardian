@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 620" width="1280" height="620" role="img" aria-labelledby="chain-title chain-desc">
+  <title id="chain-title">The audit chain</title>
+  <desc id="chain-desc">Three linked audit entries from run-1c01dc869de9. Entry 1 begins at GENESIS with payload_hash c6999f53... and entry_hash 83e53d2e... Entry 2 chains from that entry_hash. Entry 3 chains from entry 2. The formula entry_hash equals sha256(prev_hash plus payload_hash) is shown, as verified by both the Python writer and the Rust verifier. The chain reports SEALED with 20 entries and head hash a7695344...</desc>
+
+  <defs>
+
+    <pattern id="c-dotgrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#0F172A" opacity="0.045" />
+    </pattern>
+
+
+    <linearGradient id="c-spectrum" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#D97706" stop-opacity="0" />
+      <stop offset="18%" stop-color="#D97706" stop-opacity="0.85" />
+      <stop offset="52%" stop-color="#0284C7" stop-opacity="0.85" />
+      <stop offset="84%" stop-color="#059669" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#059669" stop-opacity="0" />
+    </linearGradient>
+
+
+    <linearGradient id="c-algo-surface" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#F0F9FF" />
+    </linearGradient>
+
+    <linearGradient id="c-status-surface" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F7FEF9" />
+      <stop offset="100%" stop-color="#ECFDF5" />
+    </linearGradient>
+
+
+    <filter id="c-card-shadow" x="-6%" y="-10%" width="112%" height="128%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.04" />
+      <feDropShadow dx="0" dy="6" stdDeviation="14" flood-color="#0F172A" flood-opacity="0.05" />
+    </filter>
+
+
+    <clipPath id="clip-e1"><rect x="64" y="94" width="344" height="244" rx="12" /></clipPath>
+    <clipPath id="clip-e2"><rect x="468" y="94" width="344" height="244" rx="12" /></clipPath>
+    <clipPath id="clip-e3"><rect x="872" y="94" width="344" height="244" rx="12" /></clipPath>
+    <clipPath id="clip-algo"><rect x="64" y="356" width="1152" height="116" rx="12" /></clipPath>
+    <clipPath id="clip-stat"><rect x="64" y="488" width="1152" height="74" rx="12" /></clipPath>
+
+
+    <marker id="chain-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#0284C7" />
+    </marker>
+  </defs>
+
+  <style>
+    .title        { font: 700 25px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #09090B; letter-spacing: -0.5px; }
+    .subtitle     { font: 400 13.5px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #52525B; }
+    .entry-label  { font: 700 11.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #0369A1; letter-spacing: 1.3px; }
+    .entry-gen    { font: 700 11.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #B45309; letter-spacing: 1.3px; }
+    .entry-meta   { font: 400 11.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #64748B; }
+    .field-k      { font: 500 11.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #64748B; }
+    .field-v      { font: 500 12.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0F172A; }
+    .field-chain  { font: 600 12.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0369A1; }
+    .field-gen    { font: 700 12.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #B45309; }
+    .field-eq     { font: 400 10.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #64748B; }
+    .formula      { font: 500 12.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0F172A; }
+    .formula-k    { font: 700 12.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0369A1; }
+    .formula-sub  { font: 500 12px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #475569; }
+    .status       { font: 700 12.5px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #047857; letter-spacing: 0.3px; }
+    .status-meta  { font: 500 12px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #334155; }
+    .status-desc  { font: 400 12px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #334155; }
+    .link-label   { font: 600 10.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0369A1; }
+    .footer-text  { font: 500 11.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #64748B; }
+
+    .entry-box    { fill: #FFFFFF; stroke: #E2E8F0; stroke-width: 1; }
+    .entry-box-1  { fill: #FFFFFF; stroke: #FCD34D; stroke-width: 1.25; }
+    .card-divider { stroke: #F1F5F9; stroke-width: 1; }
+    .formula-box  { fill: url(#c-algo-surface); stroke: #BAE6FD; stroke-width: 1.25; }
+    .status-box   { fill: url(#c-status-surface); stroke: #6EE7B7; stroke-width: 1.25; }
+    .link-arrow   { stroke: #0284C7; stroke-width: 1.75; fill: none; }
+  </style>
+
+
+  <rect width="1280" height="620" rx="16" fill="#FFFFFF" />
+  <rect width="1280" height="620" rx="16" fill="url(#c-dotgrid)" />
+  <rect x="0.5" y="0.5" width="1279" height="619" rx="15.5" fill="none" stroke="#E2E8F0" />
+  <rect x="64" y="0" width="1152" height="3" rx="1.5" fill="url(#c-spectrum)" />
+
+
+  <text x="64" y="42" class="title">The audit chain</text>
+  <text x="64" y="64" class="subtitle">SHA-256 hash-chained · Python writer and Rust verifier produce identical hashes · from run-1c01dc869de9</text>
+  <line x1="64" y1="78" x2="1216" y2="78" stroke="#E2E8F0" stroke-width="1" />
+
+
+  <g filter="url(#c-card-shadow)">
+    <rect class="entry-box-1" x="64" y="94" width="344" height="244" rx="12" />
+  </g>
+  <g clip-path="url(#clip-e1)">
+    <rect x="64" y="94" width="4.5" height="244" fill="#D97706" />
+  </g>
+
+  <text x="86" y="117" class="entry-gen">ENTRY 1 · GENESIS</text>
+  <text x="86" y="136" class="entry-meta">orchestrator · output · run_started</text>
+  <line x1="86" y1="148" x2="388" y2="148" class="card-divider" />
+
+  <text x="86" y="167" class="field-k">payload_hash:</text>
+  <rect x="86" y="173" width="302" height="22" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+  <text x="95" y="188" class="field-v">c6999f53…43dbf7e9</text>
+
+  <text x="86" y="213" class="field-k">prev_hash:</text>
+  <rect x="86" y="219" width="302" height="22" rx="6" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1" />
+  <text x="95" y="234" class="field-gen">GENESIS</text>
+
+  <text x="86" y="259" class="field-k">entry_hash:</text>
+  <rect x="86" y="265" width="302" height="22" rx="6" fill="#F0F9FF" stroke="#7DD3FC" stroke-width="1" />
+  <text x="95" y="280" class="field-chain">83e53d2e…94a80be5</text>
+
+  <line x1="86" y1="302" x2="388" y2="302" class="card-divider" />
+  <text x="86" y="322" class="field-eq">sha256(prev_hash + payload_hash)</text>
+
+
+  <line x1="408" y1="224" x2="462" y2="224" class="link-arrow" marker-end="url(#chain-arrow)" />
+  <rect x="419" y="196" width="38" height="18" rx="9" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1" />
+  <text x="438" y="208.5" text-anchor="middle" class="link-label">prev</text>
+
+
+  <g filter="url(#c-card-shadow)">
+    <rect class="entry-box" x="468" y="94" width="344" height="244" rx="12" />
+  </g>
+  <g clip-path="url(#clip-e2)">
+    <rect x="468" y="94" width="4.5" height="244" fill="#0284C7" />
+  </g>
+
+  <text x="490" y="117" class="entry-label">ENTRY 2</text>
+  <text x="490" y="136" class="entry-meta">recon · reconnaissance</text>
+  <line x1="490" y1="148" x2="792" y2="148" class="card-divider" />
+
+  <text x="490" y="167" class="field-k">payload_hash:</text>
+  <rect x="490" y="173" width="302" height="22" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+  <text x="499" y="188" class="field-v">9474ca4e…aa91e7d2</text>
+
+  <text x="490" y="213" class="field-k">prev_hash:</text>
+  <rect x="490" y="219" width="302" height="22" rx="6" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1" />
+  <text x="499" y="234" class="field-chain">83e53d2e…94a80be5</text>
+
+  <text x="490" y="259" class="field-k">entry_hash:</text>
+  <rect x="490" y="265" width="302" height="22" rx="6" fill="#F0F9FF" stroke="#7DD3FC" stroke-width="1" />
+  <text x="499" y="280" class="field-chain">d1cad1d4…6036ddfa</text>
+
+  <line x1="490" y1="302" x2="792" y2="302" class="card-divider" />
+  <text x="490" y="322" class="field-eq">sha256(prev_hash + payload_hash)</text>
+
+
+  <line x1="812" y1="224" x2="866" y2="224" class="link-arrow" marker-end="url(#chain-arrow)" />
+  <rect x="823" y="196" width="38" height="18" rx="9" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1" />
+  <text x="842" y="208.5" text-anchor="middle" class="link-label">prev</text>
+
+
+  <g filter="url(#c-card-shadow)">
+    <rect class="entry-box" x="872" y="94" width="344" height="244" rx="12" />
+  </g>
+  <g clip-path="url(#clip-e3)">
+    <rect x="872" y="94" width="4.5" height="244" fill="#0284C7" />
+  </g>
+
+  <text x="894" y="117" class="entry-label">ENTRY 3</text>
+  <text x="894" y="136" class="entry-meta">blast · blast_radius</text>
+  <line x1="894" y1="148" x2="1196" y2="148" class="card-divider" />
+
+  <text x="894" y="167" class="field-k">payload_hash:</text>
+  <rect x="894" y="173" width="302" height="22" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+  <text x="903" y="188" class="field-v">fdc0b403…b9da0728</text>
+
+  <text x="894" y="213" class="field-k">prev_hash:</text>
+  <rect x="894" y="219" width="302" height="22" rx="6" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1" />
+  <text x="903" y="234" class="field-chain">d1cad1d4…6036ddfa</text>
+
+  <text x="894" y="259" class="field-k">entry_hash:</text>
+  <rect x="894" y="265" width="302" height="22" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+  <text x="903" y="280" class="field-v">d08bd6e6…b9b9d1c1</text>
+
+  <line x1="894" y1="302" x2="1196" y2="302" class="card-divider" />
+  <text x="894" y="322" class="field-eq">sha256(prev_hash + payload_hash)</text>
+
+
+  <g filter="url(#c-card-shadow)">
+    <rect class="formula-box" x="64" y="356" width="1152" height="116" rx="12" />
+  </g>
+  <g clip-path="url(#clip-algo)">
+    <rect x="64" y="356" width="4.5" height="116" fill="#0284C7" />
+  </g>
+
+  <text x="88" y="378" class="entry-label">THE ALGORITHM</text>
+  <line x1="88" y1="389" x2="1196" y2="389" stroke="#BAE6FD" stroke-width="1" />
+
+  <text x="88" y="411" class="formula-k">payload_hash</text>
+  <text x="224" y="411" class="formula">= sha256( canonical_json(payload) )</text>
+
+  <text x="88" y="435" class="formula-k">entry_hash  </text>
+  <text x="224" y="435" class="formula">= sha256( prev_hash_hex + payload_hash_hex )</text>
+
+  <text x="88" y="459" class="field-k">prev_hash   </text>
+  <text x="224" y="459" class="formula-sub">= entry_hash of entry N-1, or "GENESIS" for N=1</text>
+
+
+  <g filter="url(#c-card-shadow)">
+    <rect class="status-box" x="64" y="488" width="1152" height="74" rx="12" />
+  </g>
+  <g clip-path="url(#clip-stat)">
+    <rect x="64" y="488" width="4.5" height="74" fill="#059669" />
+  </g>
+
+  <rect x="88" y="499" width="232" height="24" rx="6" fill="#DCFCE7" stroke="#86EFAC" stroke-width="1" />
+  <text x="204" y="515.5" text-anchor="middle" class="status">✓ SEALED (SHA-256 VERIFIED)</text>
+
+  <text x="440" y="516" class="status-meta">entries: 20</text>
+  <text x="600" y="516" class="status-meta">head: a7695344…4a2cde8f</text>
+  <text x="880" y="516" class="status-meta">verify: 10ms</text>
+
+  <text x="88" y="546" class="status-desc">Python writer and Rust verifier produce identical hashes for the same logical entry; both checks passed on run-1c01dc869de9.</text>
+
+
+  <line x1="64" y1="580" x2="1216" y2="580" stroke="#E2E8F0" stroke-width="1" />
+  <text x="640" y="602" text-anchor="middle" class="footer-text">source: audit.jsonl + cg audit run-1c01dc869de9</text>
+</svg>

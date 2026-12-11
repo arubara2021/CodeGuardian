@@ -1,0 +1,337 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 850" width="1200" height="850" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">The three-layer architecture</title>
+  <desc id="arch-desc">Three horizontal layers: the Python Engine at the top, the two bridges in the middle (PyO3 in-process on the left, JSON-RPC out-of-process on the right), and the native Rust Kernel at the bottom. Data flows up and down through the bridges.</desc>
+
+  <defs>
+
+    <pattern id="a-dotgrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#0F172A" opacity="0.045" />
+    </pattern>
+
+
+    <linearGradient id="a-spectrum" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7C3AED" stop-opacity="0" />
+      <stop offset="18%" stop-color="#7C3AED" stop-opacity="0.85" />
+      <stop offset="50%" stop-color="#D97706" stop-opacity="0.9" />
+      <stop offset="82%" stop-color="#0284C7" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#0284C7" stop-opacity="0" />
+    </linearGradient>
+
+
+    <linearGradient id="a-py-zone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF8FF" />
+      <stop offset="100%" stop-color="#F5F3FF" stop-opacity="0.65" />
+    </linearGradient>
+
+    <linearGradient id="a-bridge-surface" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFDF7" />
+      <stop offset="100%" stop-color="#FEF6E4" />
+    </linearGradient>
+
+    <linearGradient id="a-rs-zone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F7FCFF" />
+      <stop offset="100%" stop-color="#F0F9FF" stop-opacity="0.7" />
+    </linearGradient>
+
+
+    <filter id="a-card-shadow" x="-6%" y="-12%" width="112%" height="132%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.035" />
+      <feDropShadow dx="0" dy="4" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.045" />
+    </filter>
+
+    <filter id="a-bridge-shadow" x="-5%" y="-12%" width="110%" height="132%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#D97706" flood-opacity="0.07" />
+      <feDropShadow dx="0" dy="6" stdDeviation="14" flood-color="#D97706" flood-opacity="0.08" />
+    </filter>
+
+
+
+    <clipPath id="clip-py-1"><rect x="80" y="138" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-py-2"><rect x="344" y="138" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-py-3"><rect x="608" y="138" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-py-4"><rect x="872" y="138" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-py-5"><rect x="80" y="218" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-py-6"><rect x="344" y="218" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-py-7"><rect x="608" y="218" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-py-8"><rect x="872" y="218" width="248" height="68" rx="10" /></clipPath>
+
+
+    <clipPath id="clip-br-1"><rect x="80" y="356" width="512" height="96" rx="12" /></clipPath>
+    <clipPath id="clip-br-2"><rect x="608" y="356" width="512" height="96" rx="12" /></clipPath>
+
+
+    <clipPath id="clip-rs-1"><rect x="80" y="550" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-rs-2"><rect x="344" y="550" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-rs-3"><rect x="608" y="550" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-rs-4"><rect x="872" y="550" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-rs-5"><rect x="80" y="630" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-rs-6"><rect x="344" y="630" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-rs-7"><rect x="608" y="630" width="248" height="68" rx="10" /></clipPath>
+    <clipPath id="clip-rs-8"><rect x="872" y="630" width="248" height="68" rx="10" /></clipPath>
+
+
+    <marker id="arrow-bridge-down" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#D97706" />
+    </marker>
+    <marker id="arrow-rust-down" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#0284C7" />
+    </marker>
+    <marker id="arrow-rust-up" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1.5 L8.5,5 L1,8.5 z" fill="#0284C7" />
+    </marker>
+  </defs>
+
+  <style>
+    .title          { font: 700 25px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #09090B; letter-spacing: -0.5px; }
+    .subtitle       { font: 400 13.5px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #52525B; }
+    .layer-py       { font: 700 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #6D28D9; letter-spacing: 1.6px; }
+    .layer-bridge   { font: 700 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #B45309; letter-spacing: 1.6px; }
+    .layer-rs       { font: 700 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #0369A1; letter-spacing: 1.6px; }
+    .box-title      { font: 600 13.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0F172A; }
+    .box-detail     { font: 400 10.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #64748B; }
+    .bridge-title   { font: 700 13px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #B45309; letter-spacing: 0.4px; }
+    .bridge-detail  { font: 500 11.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #334155; }
+    .bridge-sub     { font: 400 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #64748B; }
+    .kernel-meta    { font: 500 11.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #334155; }
+    .legend-text    { font: 500 11.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #475569; }
+
+    .zone-py        { fill: url(#a-py-zone); stroke: #DDD6FE; stroke-width: 1.25; }
+    .zone-rs        { fill: url(#a-rs-zone); stroke: #BAE6FD; stroke-width: 1.25; }
+    .card-py        { fill: #FFFFFF; stroke: #DDD6FE; stroke-width: 1; }
+    .card-rs        { fill: #FFFFFF; stroke: #BAE6FD; stroke-width: 1; }
+    .card-bridge    { fill: url(#a-bridge-surface); stroke: #F59E0B; stroke-width: 1.5; }
+    .kernel-strip   { fill: #FFFFFF; stroke: #BAE6FD; stroke-width: 1; }
+
+    .arrow-to-br    { stroke: #D97706; stroke-width: 1.6; fill: none; }
+    .arrow-to-rs    { stroke: #0284C7; stroke-width: 1.6; fill: none; }
+  </style>
+
+
+  <rect width="1200" height="850" rx="16" fill="#FFFFFF" />
+  <rect width="1200" height="850" rx="16" fill="url(#a-dotgrid)" />
+  <rect x="0.5" y="0.5" width="1199" height="849" rx="15.5" fill="none" stroke="#E2E8F0" />
+  <rect x="56" y="0" width="1088" height="3" rx="1.5" fill="url(#a-spectrum)" />
+
+
+  <text x="56" y="42" class="title">The three-layer architecture</text>
+  <text x="56" y="64" class="subtitle">Python orchestrates. Rust guarantees. The bridges define the trust boundary.</text>
+  <line x1="56" y1="78" x2="1144" y2="78" stroke="#E2E8F0" stroke-width="1" />
+
+
+  <rect class="zone-py" x="56" y="92" width="1088" height="210" rx="14" />
+  <text x="80" y="115" class="layer-py">PYTHON ENGINE</text>
+  <line x1="80" y1="125" x2="1120" y2="125" stroke="#EDE9FE" stroke-width="1" />
+
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-py" x="80" y="138" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-py-1)">
+    <rect x="80" y="138" width="4" height="68" fill="#7C3AED" />
+  </g>
+  <text x="206" y="165" text-anchor="middle" class="box-title">LangGraphOrchestrator</text>
+  <text x="206" y="186" text-anchor="middle" class="box-detail">phase_graph.py · loop.py</text>
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-py" x="344" y="138" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-py-2)">
+    <rect x="344" y="138" width="4" height="68" fill="#7C3AED" />
+  </g>
+  <text x="470" y="165" text-anchor="middle" class="box-title">Agent Registry</text>
+  <text x="470" y="186" text-anchor="middle" class="box-detail">10 agents · SlotResolver</text>
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-py" x="608" y="138" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-py-3)">
+    <rect x="608" y="138" width="4" height="68" fill="#7C3AED" />
+  </g>
+  <text x="734" y="165" text-anchor="middle" class="box-title">Daemon &amp; RPC</text>
+  <text x="734" y="186" text-anchor="middle" class="box-detail">daemon.py · rpc.py · 24 methods</text>
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-py" x="872" y="138" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-py-4)">
+    <rect x="872" y="138" width="4" height="68" fill="#7C3AED" />
+  </g>
+  <text x="998" y="165" text-anchor="middle" class="box-title">Model Router</text>
+  <text x="998" y="186" text-anchor="middle" class="box-detail">fallback_router.py · budget.py</text>
+
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-py" x="80" y="218" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-py-5)">
+    <rect x="80" y="218" width="4" height="68" fill="#7C3AED" />
+  </g>
+  <text x="206" y="245" text-anchor="middle" class="box-title">Context Engine</text>
+  <text x="206" y="266" text-anchor="middle" class="box-detail">context_engine.py</text>
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-py" x="344" y="218" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-py-6)">
+    <rect x="344" y="218" width="4" height="68" fill="#7C3AED" />
+  </g>
+  <text x="470" y="245" text-anchor="middle" class="box-title">Checkpointing</text>
+  <text x="470" y="266" text-anchor="middle" class="box-detail">checkpointing.py · supervisor</text>
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-py" x="608" y="218" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-py-7)">
+    <rect x="608" y="218" width="4" height="68" fill="#7C3AED" />
+  </g>
+  <text x="734" y="245" text-anchor="middle" class="box-title">Verifier Stack</text>
+  <text x="734" y="266" text-anchor="middle" class="box-detail">verifier_stack.py · 3 lenses</text>
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-py" x="872" y="218" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-py-8)">
+    <rect x="872" y="218" width="4" height="68" fill="#7C3AED" />
+  </g>
+  <text x="998" y="245" text-anchor="middle" class="box-title">MCP / Skills</text>
+  <text x="998" y="266" text-anchor="middle" class="box-detail">mcp/boundary.py · skills/governor.py</text>
+
+
+
+  <line x1="56" y1="404" x2="1144" y2="404" stroke="#FCD34D" stroke-width="1.25" stroke-dasharray="6 4" />
+  <text x="80" y="336" class="layer-bridge">BRIDGES</text>
+
+
+  <line class="arrow-to-br" x1="204" y1="286" x2="204" y2="352" marker-end="url(#arrow-bridge-down)" />
+  <line class="arrow-to-br" x1="468" y1="286" x2="468" y2="352" marker-end="url(#arrow-bridge-down)" opacity="0.5" />
+  <line class="arrow-to-br" x1="732" y1="286" x2="732" y2="352" marker-end="url(#arrow-bridge-down)" />
+  <line class="arrow-to-br" x1="996" y1="286" x2="996" y2="352" marker-end="url(#arrow-bridge-down)" opacity="0.5" />
+
+
+  <g filter="url(#a-bridge-shadow)">
+    <rect class="card-bridge" x="80" y="356" width="512" height="96" rx="12" />
+  </g>
+  <g clip-path="url(#clip-br-1)">
+    <rect x="80" y="356" width="4.5" height="96" fill="#D97706" />
+  </g>
+  <text x="338" y="382" text-anchor="middle" class="bridge-title">PyO3 · In-Process · Trusted</text>
+  <line x1="104" y1="392" x2="572" y2="392" stroke="#FDE68A" stroke-width="1" />
+  <text x="338" y="413" text-anchor="middle" class="bridge-detail">Python C-API · zero-copy · codeguardian-pyo3</text>
+  <text x="338" y="434" text-anchor="middle" class="bridge-sub">build_graph · compute_blast · PyCPG handle</text>
+
+
+  <g filter="url(#a-bridge-shadow)">
+    <rect class="card-bridge" x="608" y="356" width="512" height="96" rx="12" />
+  </g>
+  <g clip-path="url(#clip-br-2)">
+    <rect x="608" y="356" width="4.5" height="96" fill="#D97706" />
+  </g>
+  <text x="866" y="382" text-anchor="middle" class="bridge-title">JSON-RPC · Out-of-Process · Isolated</text>
+  <line x1="632" y1="392" x2="1100" y2="392" stroke="#FDE68A" stroke-width="1" />
+  <text x="866" y="413" text-anchor="middle" class="bridge-detail">stdio · line-delimited 2.0 · codeguardian-rpcd</text>
+  <text x="866" y="434" text-anchor="middle" class="bridge-sub">sandbox.create · sandbox.execute · audit.write</text>
+
+
+  <line class="arrow-to-rs" x1="326" y1="452" x2="326" y2="500" marker-end="url(#arrow-rust-down)" />
+  <line class="arrow-to-rs" x1="346" y1="504" x2="346" y2="456" marker-end="url(#arrow-rust-up)" opacity="0.55" />
+
+  <line class="arrow-to-rs" x1="854" y1="452" x2="854" y2="500" marker-end="url(#arrow-rust-down)" />
+  <line class="arrow-to-rs" x1="874" y1="504" x2="874" y2="456" marker-end="url(#arrow-rust-up)" opacity="0.55" />
+
+
+  <rect class="zone-rs" x="56" y="504" width="1088" height="280" rx="14" />
+  <text x="80" y="527" class="layer-rs">NATIVE RUST KERNEL</text>
+  <line x1="80" y1="537" x2="1120" y2="537" stroke="#BAE6FD" stroke-width="1" />
+
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-rs" x="80" y="550" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-rs-1)">
+    <rect x="80" y="550" width="4" height="68" fill="#0284C7" />
+  </g>
+  <text x="206" y="577" text-anchor="middle" class="box-title">CPG Builder</text>
+  <text x="206" y="598" text-anchor="middle" class="box-detail">AST · CFG · PDG · CallGraph</text>
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-rs" x="344" y="550" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-rs-2)">
+    <rect x="344" y="550" width="4" height="68" fill="#0284C7" />
+  </g>
+  <text x="470" y="577" text-anchor="middle" class="box-title">Blast Engine</text>
+  <text x="470" y="598" text-anchor="middle" class="box-detail">callers.rs · contracts.rs · score.rs</text>
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-rs" x="608" y="550" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-rs-3)">
+    <rect x="608" y="550" width="4" height="68" fill="#0284C7" />
+  </g>
+  <text x="734" y="577" text-anchor="middle" class="box-title">Sandbox Runtime</text>
+  <text x="734" y="598" text-anchor="middle" class="box-detail">bubblewrap · docker · firecracker</text>
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-rs" x="872" y="550" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-rs-4)">
+    <rect x="872" y="550" width="4" height="68" fill="#0284C7" />
+  </g>
+  <text x="998" y="577" text-anchor="middle" class="box-title">Audit Chain</text>
+  <text x="998" y="598" text-anchor="middle" class="box-detail">hash_chain.rs · verify.rs · writer.rs</text>
+
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-rs" x="80" y="630" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-rs-5)">
+    <rect x="80" y="630" width="4" height="68" fill="#0284C7" />
+  </g>
+  <text x="206" y="657" text-anchor="middle" class="box-title">Incremental Updater</text>
+  <text x="206" y="678" text-anchor="middle" class="box-detail">incremental.rs · 7-step algorithm</text>
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-rs" x="344" y="630" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-rs-6)">
+    <rect x="344" y="630" width="4" height="68" fill="#0284C7" />
+  </g>
+  <text x="470" y="657" text-anchor="middle" class="box-title">Policy Engine</text>
+  <text x="470" y="678" text-anchor="middle" class="box-detail">sandbox_policy.rs · quotas.rs</text>
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-rs" x="608" y="630" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-rs-7)">
+    <rect x="608" y="630" width="4" height="68" fill="#0284C7" />
+  </g>
+  <text x="734" y="657" text-anchor="middle" class="box-title">Language Modules</text>
+  <text x="734" y="678" text-anchor="middle" class="box-detail">python · typescript · rust · go</text>
+
+  <g filter="url(#a-card-shadow)">
+    <rect class="card-rs" x="872" y="630" width="248" height="68" rx="10" />
+  </g>
+  <g clip-path="url(#clip-rs-8)">
+    <rect x="872" y="630" width="4" height="68" fill="#0284C7" />
+  </g>
+  <text x="998" y="657" text-anchor="middle" class="box-title">JSON-RPC Server</text>
+  <text x="998" y="678" text-anchor="middle" class="box-detail">handlers.rs · main.rs</text>
+
+
+  <rect class="kernel-strip" x="80" y="712" width="1040" height="58" rx="10" />
+  <text x="600" y="736" text-anchor="middle" class="kernel-meta">Two crates: codeguardian-kernel (parsing, CPG) · codeguardian-rpcd (daemon)</text>
+  <text x="600" y="757" text-anchor="middle" class="bridge-sub">Load-bearing for: 8 languages · 11 pipeline slots · 4 sandbox backends · SHA-256 audit chain</text>
+
+
+  <line x1="56" y1="798" x2="1144" y2="798" stroke="#E2E8F0" stroke-width="1" />
+  <g transform="translate(275, 814)">
+    <rect x="0" y="0" width="18" height="14" rx="3.5" fill="#F5F3FF" stroke="#7C3AED" stroke-width="1.25" />
+    <text x="26" y="11" class="legend-text">Python (orchestration)</text>
+
+    <rect x="225" y="0" width="18" height="14" rx="3.5" fill="#FFFBEB" stroke="#D97706" stroke-width="1.25" />
+    <text x="251" y="11" class="legend-text">Bridge (trust boundary)</text>
+
+    <rect x="465" y="0" width="18" height="14" rx="3.5" fill="#F0F9FF" stroke="#0284C7" stroke-width="1.25" />
+    <text x="491" y="11" class="legend-text">Rust (guarantees)</text>
+  </g>
+</svg>

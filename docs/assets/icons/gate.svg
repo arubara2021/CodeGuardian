@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-labelledby="gate-title gate-desc">
+  <title id="gate-title">Gate</title>
+  <desc id="gate-desc">A hexagon outline with a checkmark inside, representing a phase gate that must be passed.</desc>
+
+  <defs>
+
+    <linearGradient id="gate-badge-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#FFFDF7" />
+      <stop offset="100%" stop-color="#FEF3C7" />
+    </linearGradient>
+
+
+    <linearGradient id="gate-badge-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="100%" stop-color="#FCD34D" />
+    </linearGradient>
+
+
+    <radialGradient id="gate-core-glow" cx="50%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
+    </radialGradient>
+
+
+    <linearGradient id="gate-hex-fill" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#FBBF24" />
+      <stop offset="48%" stop-color="#D97706" />
+      <stop offset="100%" stop-color="#B45309" />
+    </linearGradient>
+
+
+    <linearGradient id="gate-check-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D97706" />
+      <stop offset="100%" stop-color="#92400E" />
+    </linearGradient>
+
+
+    <filter id="gate-hex-shadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#B45309" flood-opacity="0.24" />
+    </filter>
+  </defs>
+
+
+  <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#gate-badge-bg)" stroke="url(#gate-badge-stroke)" stroke-width="1.25" />
+  <rect x="3.25" y="3.25" width="41.5" height="41.5" rx="10.75" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="1" />
+
+
+  <g stroke="#D97706" stroke-opacity="0.28" stroke-width="1" stroke-linecap="round" fill="none">
+    <path d="M7.5 10.5 V7.5 H10.5" />
+    <path d="M40.5 10.5 V7.5 H37.5" />
+    <path d="M7.5 37.5 V40.5 H10.5" />
+    <path d="M40.5 37.5 V40.5 H37.5" />
+  </g>
+
+
+  <circle cx="24" cy="24" r="18.2" fill="none" stroke="#D97706" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="1.8 2.8" />
+
+
+  <circle cx="24" cy="24" r="15.5" fill="url(#gate-core-glow)" />
+
+
+  <g filter="url(#gate-hex-shadow)">
+    <polygon points="24,9.5 36.56,16.75 36.56,31.25 24,38.5 11.44,31.25 11.44,16.75" fill="url(#gate-hex-fill)" stroke="#B45309" stroke-width="1.15" stroke-linejoin="round" />
+  </g>
+
+
+  <polygon points="24,10.7 35.52,17.35 35.52,30.65 24,37.3 12.48,30.65 12.48,17.35" fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="0.85" stroke-linejoin="round" />
+
+
+  <polygon points="24,13.5 33.09,18.75 33.09,29.25 24,34.5 14.91,29.25 14.91,18.75" fill="#FFFFFF" stroke="#B45309" stroke-width="1.15" stroke-linejoin="round" />
+
+
+  <polygon points="24,14.6 32.14,19.3 32.14,28.7 24,33.4 15.86,28.7 15.86,19.3" fill="#FFFBEB" fill-opacity="0.75" />
+
+
+  <polyline points="18.8,24.3 22.3,27.8 29.6,20.3" fill="none" stroke="url(#gate-check-grad)" stroke-width="2.65" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

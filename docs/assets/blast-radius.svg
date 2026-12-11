@@ -1,0 +1,259 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" role="img" aria-labelledby="br-title br-desc">
+  <title id="br-title">Blast radius rings</title>
+  <desc id="br-desc">Four concentric rings around a target function. Center: the target. Inner ring: same-file callers. Second ring: cross-file callers. Outer ring: unresolved call sites. The weighted score and recommendation are computed from the counts.</desc>
+
+  <defs>
+
+    <pattern id="br-dotgrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#0F172A" opacity="0.045" />
+    </pattern>
+
+
+    <linearGradient id="br-spectrum" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#DC2626" stop-opacity="0" />
+      <stop offset="18%" stop-color="#DC2626" stop-opacity="0.8" />
+      <stop offset="45%" stop-color="#7C3AED" stop-opacity="0.85" />
+      <stop offset="72%" stop-color="#0284C7" stop-opacity="0.85" />
+      <stop offset="92%" stop-color="#059669" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#059669" stop-opacity="0" />
+    </linearGradient>
+
+
+    <radialGradient id="br-core-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0284C7" stop-opacity="0.16" />
+      <stop offset="75%" stop-color="#0284C7" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#0284C7" stop-opacity="0" />
+    </radialGradient>
+
+
+    <filter id="br-card-shadow" x="-6%" y="-10%" width="112%" height="128%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.035" />
+      <feDropShadow dx="0" dy="6" stdDeviation="14" flood-color="#0F172A" flood-opacity="0.05" />
+    </filter>
+
+    <filter id="br-badge-shadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08" />
+    </filter>
+
+
+    <clipPath id="clip-br-score"><rect x="812" y="88" width="412" height="500" rx="14" /></clipPath>
+    <clipPath id="clip-br-m1"><rect x="56" y="680" width="274" height="96" rx="12" /></clipPath>
+    <clipPath id="clip-br-m2"><rect x="354" y="680" width="274" height="96" rx="12" /></clipPath>
+    <clipPath id="clip-br-m3"><rect x="652" y="680" width="274" height="96" rx="12" /></clipPath>
+    <clipPath id="clip-br-m4"><rect x="950" y="680" width="274" height="96" rx="12" /></clipPath>
+  </defs>
+
+  <style>
+    .br-title        { font: 700 25px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #09090B; letter-spacing: -0.5px; }
+    .br-subtitle     { font: 400 13.5px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #52525B; }
+    .br-ring-label   { font: 700 10.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; letter-spacing: 1.4px; }
+    .br-ring-detail  { font: 400 10.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #64748B; }
+    .br-ring-count   { font: 700 16px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .br-target-name  { font: 700 14.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0F172A; }
+    .br-target-path  { font: 500 10.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0369A1; }
+    .br-caller-pill  { font: 500 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #5B21B6; }
+
+    .br-panel-hdr    { font: 700 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #475569; letter-spacing: 1.5px; }
+    .br-score-val    { font: 700 44px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #B45309; }
+    .br-score-lbl    { font: 600 12.5px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; fill: #B45309; letter-spacing: 0.6px; }
+    .br-panel-sub    { font: 500 11.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #475569; }
+    .br-rec-val      { font: 700 16px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #047857; }
+    .br-row-k        { font: 500 12.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #64748B; }
+    .br-row-v        { font: 600 12.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0F172A; }
+    .br-tot-k        { font: 700 13px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #0F172A; }
+    .br-tot-v        { font: 700 17px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #B45309; }
+
+    .br-note         { font: 400 11.5px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #475569; }
+    .br-sec-hdr      { font: 700 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fill: #0369A1; letter-spacing: 1.5px; }
+    .br-card-num     { font: 700 22px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .br-card-sub     { font: 400 11px "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #64748B; }
+
+    .br-card         { fill: #FFFFFF; stroke: #E2E8F0; stroke-width: 1; }
+  </style>
+
+
+  <rect width="1280" height="800" rx="16" fill="#FFFFFF" />
+  <rect width="1280" height="800" rx="16" fill="url(#br-dotgrid)" />
+  <rect x="0.5" y="0.5" width="1279" height="799" rx="15.5" fill="none" stroke="#E2E8F0" />
+  <rect x="56" y="0" width="1168" height="3" rx="1.5" fill="url(#br-spectrum)" />
+
+
+  <text x="56" y="40" class="br-title">The blast radius</text>
+  <text x="56" y="62" class="br-subtitle">Four concentric rings. Each contributes a weighted count to the score.</text>
+  <line x1="56" y1="76" x2="1224" y2="76" stroke="#E2E8F0" stroke-width="1" />
+
+
+  <g filter="url(#br-card-shadow)">
+    <rect class="br-card" x="56" y="88" width="740" height="500" rx="14" />
+  </g>
+
+
+  <line x1="115" y1="382" x2="735" y2="382" stroke="#F1F5F9" stroke-width="1" />
+  <line x1="365" y1="108" x2="365" y2="574" stroke="#F1F5F9" stroke-width="1" />
+
+
+
+  <circle cx="365" cy="382" r="198" fill="#FEF2F2" fill-opacity="0.32" stroke="#F87171" stroke-width="1.5" stroke-dasharray="6 4" />
+
+  <circle cx="365" cy="382" r="138" fill="#F5F3FF" fill-opacity="0.55" stroke="#8B5CF6" stroke-width="1.5" stroke-dasharray="6 4" />
+
+  <circle cx="365" cy="382" r="80" fill="#F0F9FF" fill-opacity="0.8" stroke="#0284C7" stroke-width="1.5" stroke-dasharray="5 3" />
+
+  <circle cx="365" cy="382" r="46" fill="url(#br-core-glow)" />
+  <circle cx="365" cy="382" r="42" fill="#FFFFFF" stroke="#0284C7" stroke-width="2" />
+
+
+
+  <text x="365" y="152" text-anchor="middle" class="br-ring-label" fill="#B91C1C">UNRESOLVED CALL SITES</text>
+  <text x="365" y="168" text-anchor="middle" class="br-ring-detail">calls the kernel could not attribute to a target</text>
+
+
+  <text x="365" y="207" text-anchor="middle" class="br-ring-label" fill="#6D28D9">CROSS-FILE CALLERS</text>
+  <text x="365" y="223" text-anchor="middle" class="br-ring-detail">imported symbols, module-level calls</text>
+
+
+  <text x="365" y="267" text-anchor="middle" class="br-ring-label" fill="#0369A1">SAME-FILE CALLERS</text>
+  <text x="365" y="283" text-anchor="middle" class="br-ring-detail">syntactic calls in the target file</text>
+
+
+  <text x="365" y="378" text-anchor="middle" class="br-target-name">clamp</text>
+  <text x="365" y="395" text-anchor="middle" class="br-target-path">calc.py:clamp</text>
+
+
+  <g filter="url(#br-badge-shadow)">
+    <circle cx="505" cy="242" r="18" fill="#FFFFFF" stroke="#F87171" stroke-width="1.75" />
+    <text x="505" y="247.5" text-anchor="middle" class="br-ring-count" fill="#B91C1C">0</text>
+  </g>
+  <g filter="url(#br-badge-shadow)">
+    <circle cx="463" cy="284" r="18" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="1.75" />
+    <text x="463" y="289.5" text-anchor="middle" class="br-ring-count" fill="#6D28D9">3</text>
+  </g>
+  <g filter="url(#br-badge-shadow)">
+    <circle cx="422" cy="325" r="18" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.75" />
+    <text x="422" y="330.5" text-anchor="middle" class="br-ring-count" fill="#0369A1">0</text>
+  </g>
+
+
+
+  <polyline points="498,418 574,418" fill="none" stroke="#8B5CF6" stroke-width="1.25" stroke-dasharray="3 2" />
+  <circle cx="498" cy="418" r="5.5" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1.5" />
+  <rect x="578" y="406" width="164" height="24" rx="6" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1" />
+  <text x="660" y="421.5" text-anchor="middle" class="br-caller-pill">test_clamp_in_range</text>
+
+
+  <polyline points="423,507 574,507" fill="none" stroke="#8B5CF6" stroke-width="1.25" stroke-dasharray="3 2" />
+  <circle cx="423" cy="507" r="5.5" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1.5" />
+  <rect x="578" y="495" width="144" height="24" rx="6" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1" />
+  <text x="650" y="510.5" text-anchor="middle" class="br-caller-pill">test_clamp_below</text>
+
+
+  <polyline points="252,461 216,461" fill="none" stroke="#8B5CF6" stroke-width="1.25" stroke-dasharray="3 2" />
+  <circle cx="252" cy="461" r="5.5" fill="#7C3AED" stroke="#FFFFFF" stroke-width="1.5" />
+  <rect x="74" y="449" width="138" height="24" rx="6" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1" />
+  <text x="143" y="464.5" text-anchor="middle" class="br-caller-pill">test_clamp_above</text>
+
+
+  <g filter="url(#br-card-shadow)">
+    <rect class="br-card" x="812" y="88" width="412" height="500" rx="14" />
+  </g>
+  <g clip-path="url(#clip-br-score)">
+    <rect x="812" y="88" width="412" height="4" fill="#D97706" />
+  </g>
+
+
+  <text x="838" y="120" class="br-panel-hdr">BLAST SCORE</text>
+  <text x="838" y="172" class="br-score-val">18</text>
+  <text x="902" y="151" class="br-score-lbl">of 100</text>
+  <text x="902" y="171" class="br-panel-sub">(REVIEW threshold: 31, BLOCK: 71)</text>
+
+
+  <rect x="838" y="186" width="360" height="7" rx="3.5" fill="#F1F5F9" />
+  <rect x="838" y="186" width="64.8" height="7" rx="3.5" fill="#D97706" />
+  <line x1="949.6" y1="183" x2="949.6" y2="196" stroke="#94A3B8" stroke-width="1.25" />
+  <line x1="1093.6" y1="183" x2="1093.6" y2="196" stroke="#F87171" stroke-width="1.25" />
+
+  <line x1="838" y1="214" x2="1198" y2="214" stroke="#E2E8F0" stroke-width="1" />
+
+
+  <text x="838" y="240" class="br-panel-hdr">RECOMMENDATION</text>
+  <rect x="838" y="252" width="92" height="28" rx="7" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1" />
+  <text x="884" y="271" text-anchor="middle" class="br-rec-val">proceed</text>
+  <text x="940" y="270" class="br-panel-sub">(score &lt; 31, no critical violations)</text>
+
+  <line x1="838" y1="298" x2="1198" y2="298" stroke="#E2E8F0" stroke-width="1" />
+
+
+  <text x="838" y="324" class="br-panel-hdr">WEIGHTED BREAKDOWN</text>
+
+  <rect x="838" y="338" width="360" height="28" rx="6" fill="#F8FAFC" />
+  <text x="850" y="356" class="br-row-k">direct callers</text>
+  <text x="1186" y="356" text-anchor="end" class="br-row-v">3 × 2 = 6</text>
+
+  <text x="850" y="388" class="br-row-k">transitive callers</text>
+  <text x="1186" y="388" text-anchor="end" class="br-row-v">3 × 1 = 3</text>
+
+  <rect x="838" y="402" width="360" height="28" rx="6" fill="#F8FAFC" />
+  <text x="850" y="420" class="br-row-k">contract violations</text>
+  <text x="1186" y="420" text-anchor="end" class="br-row-v">0 × 8 = 0</text>
+
+  <text x="850" y="452" class="br-row-k">coverage gaps</text>
+  <text x="1186" y="452" text-anchor="end" class="br-row-v">3 × 3 = 9</text>
+
+  <line x1="838" y1="472" x2="1198" y2="472" stroke="#E2E8F0" stroke-width="1" />
+
+
+  <rect x="838" y="486" width="360" height="44" rx="8" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1" />
+  <text x="852" y="513" class="br-tot-k">total</text>
+  <text x="1184" y="514" text-anchor="end" class="br-tot-v">18</text>
+
+
+  <text x="640" y="614" text-anchor="middle" class="br-note">The score is a sum of weighted counts, capped at 100. The recommendation is derived from the score and the critical-violation count.</text>
+  <text x="640" y="634" text-anchor="middle" class="br-note">Rings shown are the four analyses the engine computes. Real values below are from run-93ae0d6f5d4d targeting calc.py:clamp.</text>
+
+  <line x1="56" y1="648" x2="1224" y2="648" stroke="#E2E8F0" stroke-width="1" />
+  <text x="640" y="667" text-anchor="middle" class="br-sec-hdr">RING CONTRIBUTIONS (REAL NUMBERS)</text>
+
+
+  <g filter="url(#br-card-shadow)">
+    <rect class="br-card" x="56" y="680" width="274" height="96" rx="12" />
+  </g>
+  <g clip-path="url(#clip-br-m1)">
+    <rect x="56" y="680" width="4.5" height="96" fill="#DC2626" />
+  </g>
+  <text x="195" y="703" text-anchor="middle" class="br-ring-label" fill="#B91C1C">UNRESOLVED</text>
+  <text x="195" y="733" text-anchor="middle" class="br-card-num" fill="#B91C1C">0</text>
+  <text x="195" y="758" text-anchor="middle" class="br-card-sub">no attribution gaps</text>
+
+
+  <g filter="url(#br-card-shadow)">
+    <rect class="br-card" x="354" y="680" width="274" height="96" rx="12" />
+  </g>
+  <g clip-path="url(#clip-br-m2)">
+    <rect x="354" y="680" width="4.5" height="96" fill="#7C3AED" />
+  </g>
+  <text x="493" y="703" text-anchor="middle" class="br-ring-label" fill="#6D28D9">CROSS-FILE</text>
+  <text x="493" y="733" text-anchor="middle" class="br-card-num" fill="#6D28D9">3</text>
+  <text x="493" y="758" text-anchor="middle" class="br-card-sub">tests in test_calc.py</text>
+
+
+  <g filter="url(#br-card-shadow)">
+    <rect class="br-card" x="652" y="680" width="274" height="96" rx="12" />
+  </g>
+  <g clip-path="url(#clip-br-m3)">
+    <rect x="652" y="680" width="4.5" height="96" fill="#0284C7" />
+  </g>
+  <text x="791" y="703" text-anchor="middle" class="br-ring-label" fill="#0369A1">SAME-FILE</text>
+  <text x="791" y="733" text-anchor="middle" class="br-card-num" fill="#0369A1">0</text>
+  <text x="791" y="758" text-anchor="middle" class="br-card-sub">no intra-file calls</text>
+
+
+  <g filter="url(#br-card-shadow)">
+    <rect class="br-card" x="950" y="680" width="274" height="96" rx="12" />
+  </g>
+  <g clip-path="url(#clip-br-m4)">
+    <rect x="950" y="680" width="4.5" height="96" fill="#059669" />
+  </g>
+  <text x="1089" y="703" text-anchor="middle" class="br-ring-label" fill="#047857">SCORE</text>
+  <text x="1089" y="733" text-anchor="middle" class="br-card-num" fill="#047857">18</text>
+  <text x="1089" y="758" text-anchor="middle" class="br-card-sub">proceed</text>
+</svg>

@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "codeguardian"
-version = "1.1.0"
+version = "1.4.0"
 description = "Safety-first refactoring agent with structural understanding and independent verification."
 readme = "README.md"
 requires-python = ">=3.12"

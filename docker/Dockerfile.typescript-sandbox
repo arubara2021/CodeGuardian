@@ -21,7 +21,7 @@
 # one a caller uses, and a wrong guess is dead weight in an image that
 # cannot reach the network to update it.
 
-FROM node:22-bookworm-slim
+FROM node:25-bookworm-slim
 
 LABEL org.opencontainers.image.title="CodeGuardian TypeScript sandbox"
 LABEL org.opencontainers.image.description="Offline test execution image for the CodeGuardian Docker sandbox backend"
